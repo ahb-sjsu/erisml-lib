@@ -1,5 +1,6 @@
 """TragicConflictEM's index is the decimal sum of its trigger weights, so a combination that sums
-to exactly the 0.55 threshold is flagged however the binary floating-point sum would round."""
+to exactly the 0.55 threshold is flagged however the binary floating-point sum would round.
+"""
 
 from __future__ import annotations
 

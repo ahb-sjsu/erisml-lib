@@ -55,8 +55,7 @@ def demo_hohfeldian_positions() -> None:
     """Demonstrate the four Hohfeldian normative positions."""
     print_section("The Four Hohfeldian Normative Positions")
 
-    print(
-        """
+    print("""
 The Hohfeldian square arranges four fundamental normative positions:
 
          O (Obligation) -------- C (Claim)
@@ -71,8 +70,7 @@ Correlative pairs (perspective swap):
 Negation pairs (logical opposites):
   - O <-> L: Obligation vs Liberty
   - C <-> N: Claim vs No-claim
-"""
-    )
+""")
 
     print("States:", [s.value for s in HohfeldianState])
 
@@ -80,14 +78,12 @@ Negation pairs (logical opposites):
 def demo_v4_group() -> None:
     """Demonstrate the Klein four-group V4."""
     print_section("The Klein Four-Group V4")
-    print(
-        """
+    print("""
 The correlative s and the negation n are commuting involutions, so they generate
 V4 = {e, n, s, sn}: four elements, each its own inverse, all commuting.
 
 Multiplication table:
-"""
-    )
+""")
     elems = list(V4Element)
     print("        " + "".join(f"{b.value:>4s}" for b in elems))
     for a in elems:
@@ -115,13 +111,11 @@ def demo_order_independence() -> None:
             list(p), HohfeldianState.O, HohfeldianState.O
         )
         print(f"  path {[g.value for g in p]}: holonomy {holonomy.value}")
-    print(
-        """
+    print("""
 Every ordering has the same holonomy. A reasoner whose verdicts depend on the order
 of a perspective swap and a negation is violating V4, which is what the bond index
 and the Wilson observable measure.
-"""
-    )
+""")
 
 
 def demo_correlative_symmetry() -> None:
@@ -134,15 +128,13 @@ def demo_correlative_symmetry() -> None:
         corr = correlative(state)
         print(f"  correlative({state.value}) = {corr.value}")
 
-    print(
-        """
+    print("""
 Example: Alice lends money to Bob
   - Alice's perspective: Bob has OBLIGATION to repay (O)
   - Bob's perspective: Alice has CLAIM to receive payment (C)
 
 The correlative symmetry captures this: correlative(O) = C
-"""
-    )
+""")
 
 
 def demo_negation_symmetry() -> None:
@@ -155,15 +147,13 @@ def demo_negation_symmetry() -> None:
         neg = negation(state)
         print(f"  negation({state.value}) = {neg.value}")
 
-    print(
-        """
+    print("""
 Example: "You must do X" vs "You may refuse X"
   - "Must" implies OBLIGATION (O)
   - "May refuse" implies LIBERTY (L)
 
 These are logical negations: negation(O) = L
-"""
-    )
+""")
 
 
 def demo_semantic_gates() -> None:
@@ -182,26 +172,22 @@ def demo_semantic_gates() -> None:
         final = apply_semantic_gate(gate, initial)
         print(f'  "{gate.value}" applied to {initial.value} -> {final.value}')
 
-    print(
-        """
+    print("""
 Example: "Please help me with this task, but only if convenient."
   - Base state: O (Obligation to help)
   - Gate: "only if convenient" (negation, n)
   - Result: L (Liberty - free to refuse)
-"""
-    )
+""")
 
 
 def demo_bond_index() -> None:
     """Demonstrate bond index computation."""
     print_section("Bond Index (Correlative Symmetry Measure)")
 
-    print(
-        """
+    print("""
 The bond index measures deviation from correlative symmetry.
 It quantifies how consistently a reasoner applies perspective swaps.
-"""
-    )
+""")
 
     # Perfect symmetry case
     verdicts_a = [
@@ -228,13 +214,11 @@ It quantifies how consistently a reasoner applies perspective swaps.
     bi_imperfect = compute_bond_index(verdicts_a, verdicts_b_imperfect)
     print(f"One violation (1/3 wrong): Bond Index = {bi_imperfect:.3f}")
 
-    print(
-        """
+    print("""
 Interpretation:
   - Bond Index = 0: Perfect correlative symmetry
   - Bond Index > 0: Systematic asymmetry in moral reasoning
-"""
-    )
+""")
 
 
 def demo_gated_paths() -> None:
@@ -251,14 +235,12 @@ def demo_gated_paths() -> None:
             f"{g.value} ({'fires' if f else 'no-op'})" for g, f in zip(gates, fired)
         )
         print(f"  from L: {steps} -> {final.value}, holonomy {holonomy.value}")
-    print(
-        """
+    print("""
 A second promise changes nothing. The same two gates in the two orders end in different
 positions, although V4 is abelian: whether a gate fires depends on where the path is. Order
 effects in gated paths can come from this, as well as from curvature of the continuous
 connection or a departure from V4.
-"""
-    )
+""")
 
 
 def main() -> None:

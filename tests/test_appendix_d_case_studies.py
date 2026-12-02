@@ -23,7 +23,6 @@ from erisml.examples.appendix_d_pipeline import (
     metric_distance_weighted,
 )
 
-
 # ═══════════════════════════════════════════════════════════════════════════
 # CS1: Emergency Triage
 # ═══════════════════════════════════════════════════════════════════════════
