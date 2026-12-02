@@ -133,7 +133,10 @@ class PageScan(HTMLParser):
 
 
 def clean(s: str) -> str:
-    return re.sub(r"\s+", " ", s).strip()
+    """Collapse whitespace, and drop the space that joining inline elements leaves before
+    punctuation ("see Observation ." -> "see Observation.")."""
+    s = re.sub(r"\s+", " ", s).strip()
+    return re.sub(r" ([.,;:!?])(?=\s|$)", r"\1", s)
 
 
 def make_description(paragraphs: list[str]) -> str | None:
@@ -227,7 +230,7 @@ def head_block(
 ) -> tuple[str, str | None]:
     url = page_url(base, rel)
     title = clean(scan.title) or clean(scan.h1) or rel.stem
-    desc = scan.description or make_description(scan.paragraphs)
+    desc = clean(scan.description) if scan.description else make_description(scan.paragraphs)
     og_type, graphs = structured_data(rel, url, title, desc, base, books)
     image = f"{base}/{OG_IMAGE}" if has_image else None
     tags = [MARKER]

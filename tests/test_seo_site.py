@@ -88,6 +88,11 @@ def site(tmp_path):
             '<link rel="canonical" href="https://example.org/own">\n'
             '<meta property="og:title" content="Mine">\n',
         ),
+        "wrapped.html": page(
+            "Wrapped",
+            "<p>Short.</p>",
+            '<meta name="description" content="Chapter\n8: Stratification, from Geometric Ethics .">\n',
+        ),
         "fragment.html": f"<p>{LONG}</p>",
         "404.html": page("Not found", "<p>No.</p>", '<meta name="robots" content="noindex">\n'),
     }
@@ -128,9 +133,10 @@ def test_urls_and_exclusions(site):
             f"{BASE}/encyclopedia/term.html",
             f"{BASE}/geometric-law/notes.html",
             f"{BASE}/own.html",
+            f"{BASE}/wrapped.html",
         ]
     )
-    assert stats["sitemap_urls"] == 6
+    assert stats["sitemap_urls"] == 7
     # excluded directories, noindex, the 404 page and a fragment without </head> are untouched
     for rel in ("assets/widget.html", "site/index.html", "private.html", "fragment.html"):
         assert seo.MARKER not in (site / rel).read_text(encoding="utf-8"), rel
@@ -150,6 +156,14 @@ def test_canonical_and_description(site):
     landing = head_of(site / "index.html")
     assert landing.count('name="description"') == 1  # its own description is kept
     assert f'<link rel="canonical" href="{BASE}/">' in landing
+
+
+def test_a_wrapped_description_is_cleaned_for_the_preview_tags(site):
+    seo.process(site, BASE)
+    head = head_of(site / "wrapped.html")
+    want = "Chapter 8: Stratification, from Geometric Ethics."
+    assert f'<meta property="og:description" content="{want}">' in head
+    assert head.count('name="description"') == 1  # the page's own tag is left as it is
 
 
 def test_open_graph_and_image(site):
@@ -201,8 +215,7 @@ def test_bodies_unchanged_and_second_run_is_a_no_op(site):
     first = seo.process(site, BASE)
     for p, body in before.items():
         assert body_of(p) == body, p
-    snapshot = {p: p.read_text(encoding="utf-8") for p in site.rglob("*")}
-    snapshot = {p: t for p, t in snapshot.items() if p.is_file()}
+    snapshot = {p: p.read_text(encoding="utf-8") for p in site.rglob("*") if p.is_file()}
     second = seo.process(site, BASE)
     assert second["tagged"] == 0 and second["already"] == first["tagged"]
     for p, text in snapshot.items():
