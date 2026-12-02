@@ -45,7 +45,16 @@ AUTHOR_SAME_AS = [
     "https://orcid.org/0009-0003-2599-6158",
     "https://github.com/ahb-sjsu",
 ]
-SKIP_TEXT_IN = {"script", "style", "nav", "noscript", "svg", "header", "footer", "button"}
+SKIP_TEXT_IN = {
+    "script",
+    "style",
+    "nav",
+    "noscript",
+    "svg",
+    "header",
+    "footer",
+    "button",
+}
 
 
 class PageScan(HTMLParser):
@@ -164,11 +173,15 @@ def esc(s: str) -> str:
 
 def ld(obj: dict) -> str:
     text = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
-    text = text.replace("</", "<\\/")  # a "</script>" inside a string must not end the block
+    text = text.replace(
+        "</", "<\\/"
+    )  # a "</script>" inside a string must not end the block
     return '<script type="application/ld+json">' + text + "</script>"
 
 
-def structured_data(rel: Path, url: str, title: str, desc: str | None, base: str, books: dict):
+def structured_data(
+    rel: Path, url: str, title: str, desc: str | None, base: str, books: dict
+):
     """(og:type, [JSON-LD objects]) for a page."""
     author = {"@type": "Person", "name": books["author"], "sameAs": AUTHOR_SAME_AS}
     series = {
@@ -210,15 +223,24 @@ def structured_data(rel: Path, url: str, title: str, desc: str | None, base: str
             "inLanguage": "en",
             "isAccessibleForFree": True,
             "position": v["number"],
-            "isPartOf": {"@type": "BookSeries", "name": books["series_title"], "url": f"{base}/"},
+            "isPartOf": {
+                "@type": "BookSeries",
+                "name": books["series_title"],
+                "url": f"{base}/",
+            },
         }
         if parts[1:] == ("index.html",):
             if desc:
                 book["description"] = desc
             return "book", [{"@context": "https://schema.org", **book}]
         kind = "Chapter" if re.match(r"\s*Chapter\s+\d+", title) else "WebPage"
-        page = {"@context": "https://schema.org", "@type": kind, "name": title, "url": url,
-                "isPartOf": {k: book[k] for k in ("@type", "name", "url")}}
+        page = {
+            "@context": "https://schema.org",
+            "@type": kind,
+            "name": title,
+            "url": url,
+            "isPartOf": {k: book[k] for k in ("@type", "name", "url")},
+        }
         if kind == "Chapter":
             page["author"] = author
         return "article", [page]
@@ -230,7 +252,11 @@ def head_block(
 ) -> tuple[str, str | None]:
     url = page_url(base, rel)
     title = clean(scan.title) or clean(scan.h1) or rel.stem
-    desc = clean(scan.description) if scan.description else make_description(scan.paragraphs)
+    desc = (
+        clean(scan.description)
+        if scan.description
+        else make_description(scan.paragraphs)
+    )
     og_type, graphs = structured_data(rel, url, title, desc, base, books)
     image = f"{base}/{OG_IMAGE}" if has_image else None
     tags = [MARKER]
@@ -252,8 +278,12 @@ def head_block(
     for k, v in og.items():
         if v and k not in scan.has:
             tags.append(f'<meta property="{k}" content="{esc(v)}">')
-    tw = {"twitter:card": "summary_large_image" if image else "summary",
-          "twitter:title": title, "twitter:description": desc, "twitter:image": image}
+    tw = {
+        "twitter:card": "summary_large_image" if image else "summary",
+        "twitter:title": title,
+        "twitter:description": desc,
+        "twitter:image": image,
+    }
     for k, v in tw.items():
         if v and k not in scan.has:
             tags.append(f'<meta name="{k}" content="{esc(v)}">')
@@ -298,10 +328,12 @@ def process(root: Path, base: str, dry_run: bool = False) -> dict:
             stats["described"] += 1
         stats["tagged"] += 1
         if not dry_run:
-            out = text[: m.start()] + block + text[m.start():]
+            out = text[: m.start()] + block + text[m.start() :]
             path.write_text(out, encoding="utf-8", errors="surrogateescape")
-    sitemap = ['<?xml version="1.0" encoding="UTF-8"?>',
-               '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    sitemap = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ]
     sitemap += [f"  <url><loc>{html.escape(u)}</loc></url>" for u in sorted(set(urls))]
     sitemap.append("</urlset>")
     stats["sitemap_urls"] = len(set(urls))

@@ -45,11 +45,20 @@ def site(tmp_path):
                 "series_tagline": "Applying differential geometry to the human sciences",
                 "author": "Andrew H. Bond",
                 "volumes": [
-                    {"number": 2, "slug": "book", "title": "Geometric Ethics",
-                     "subtitle": "The Mathematical Structure of Moral Reasoning",
-                     "href": "book/index.html"},
-                    {"number": 5, "slug": "geometric-law", "title": "Geometric Law",
-                     "subtitle": "Symmetry and Invariance", "href": "geometric-law/index.html"},
+                    {
+                        "number": 2,
+                        "slug": "book",
+                        "title": "Geometric Ethics",
+                        "subtitle": "The Mathematical Structure of Moral Reasoning",
+                        "href": "book/index.html",
+                    },
+                    {
+                        "number": 5,
+                        "slug": "geometric-law",
+                        "title": "Geometric Law",
+                        "subtitle": "Symmetry and Invariance",
+                        "href": "geometric-law/index.html",
+                    },
                 ],
             }
         ),
@@ -66,13 +75,15 @@ def site(tmp_path):
         ),
         "book/chapter-1-intro.html": page(
             "Chapter 1: Introduction &mdash; Geometric Ethics",
-            '<nav><p>Navigation text that is long enough to count but is navigation and must be '
+            "<nav><p>Navigation text that is long enough to count but is navigation and must be "
             "skipped by the description.</p></nav>\n"
             '<p>We write <span class="math inline">\\Delta^{2} = \\{p \\geq 0\\}</span> for the '
             "simplex of probability vectors over three outcomes, and we use it throughout this "
             "chapter as the first example of a moral manifold with a boundary.</p>",
         ),
-        "geometric-law/notes.html": page("Notes &mdash; Geometric Law", f"<p>{LONG}</p>"),
+        "geometric-law/notes.html": page(
+            "Notes &mdash; Geometric Law", f"<p>{LONG}</p>"
+        ),
         "encyclopedia/term.html": (
             '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>a term</title>'
             f"</head><body><p>{LONG}</p></body></html>"
@@ -94,7 +105,9 @@ def site(tmp_path):
             '<meta name="description" content="Chapter\n8: Stratification, from Geometric Ethics .">\n',
         ),
         "fragment.html": f"<p>{LONG}</p>",
-        "404.html": page("Not found", "<p>No.</p>", '<meta name="robots" content="noindex">\n'),
+        "404.html": page(
+            "Not found", "<p>No.</p>", '<meta name="robots" content="noindex">\n'
+        ),
     }
     for rel, text in files.items():
         p = root / rel
@@ -110,7 +123,7 @@ def head_of(path: Path) -> str:
 
 def body_of(path: Path) -> str:
     text = path.read_text(encoding="utf-8")
-    return text[re.search(r"</head\s*>", text, re.I).start():]
+    return text[re.search(r"</head\s*>", text, re.I).start() :]
 
 
 def ld_objects(path: Path) -> list[dict]:
@@ -124,7 +137,9 @@ def ld_objects(path: Path) -> list[dict]:
 
 def test_urls_and_exclusions(site):
     stats = seo.process(site, BASE)
-    urls = re.findall(r"<loc>(.*?)</loc>", (site / "sitemap.xml").read_text(encoding="utf-8"))
+    urls = re.findall(
+        r"<loc>(.*?)</loc>", (site / "sitemap.xml").read_text(encoding="utf-8")
+    )
     assert urls == sorted(
         [
             f"{BASE}/",
@@ -138,7 +153,12 @@ def test_urls_and_exclusions(site):
     )
     assert stats["sitemap_urls"] == 7
     # excluded directories, noindex, the 404 page and a fragment without </head> are untouched
-    for rel in ("assets/widget.html", "site/index.html", "private.html", "fragment.html"):
+    for rel in (
+        "assets/widget.html",
+        "site/index.html",
+        "private.html",
+        "fragment.html",
+    ):
         assert seo.MARKER not in (site / rel).read_text(encoding="utf-8"), rel
     assert seo.MARKER not in (site / "404.html").read_text(encoding="utf-8")
 
@@ -190,13 +210,20 @@ def test_structured_data(site):
     types = [g["@type"] for g in landing["@graph"]]
     assert types == ["WebSite", "BookSeries"]
     series = landing["@graph"][1]
-    assert [b["url"] for b in series["hasPart"]] == [f"{BASE}/book/", f"{BASE}/geometric-law/"]
+    assert [b["url"] for b in series["hasPart"]] == [
+        f"{BASE}/book/",
+        f"{BASE}/geometric-law/",
+    ]
     (book,) = ld_objects(site / "book" / "index.html")
     assert book["@type"] == "Book" and book["name"] == "Geometric Ethics"
     assert book["author"]["name"] == "Andrew H. Bond"
     (chapter,) = ld_objects(site / "book" / "chapter-1-intro.html")
     assert chapter["@type"] == "Chapter"
-    assert chapter["isPartOf"] == {"@type": "Book", "name": "Geometric Ethics", "url": f"{BASE}/book/"}
+    assert chapter["isPartOf"] == {
+        "@type": "Book",
+        "name": "Geometric Ethics",
+        "url": f"{BASE}/book/",
+    }
     (notes,) = ld_objects(site / "geometric-law" / "notes.html")
     assert notes["@type"] == "WebPage"
     assert ld_objects(site / "encyclopedia" / "term.html") == []
@@ -211,11 +238,15 @@ def test_existing_tags_are_not_duplicated(site):
 
 
 def test_bodies_unchanged_and_second_run_is_a_no_op(site):
-    before = {p: body_of(p) for p in site.rglob("*.html") if "</head>" in p.read_text("utf-8")}
+    before = {
+        p: body_of(p) for p in site.rglob("*.html") if "</head>" in p.read_text("utf-8")
+    }
     first = seo.process(site, BASE)
     for p, body in before.items():
         assert body_of(p) == body, p
-    snapshot = {p: p.read_text(encoding="utf-8") for p in site.rglob("*") if p.is_file()}
+    snapshot = {
+        p: p.read_text(encoding="utf-8") for p in site.rglob("*") if p.is_file()
+    }
     second = seo.process(site, BASE)
     assert second["tagged"] == 0 and second["already"] == first["tagged"]
     for p, text in snapshot.items():
