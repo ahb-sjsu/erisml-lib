@@ -40,6 +40,11 @@ jobs:
             fi
           done
           [ "$fail" -eq 0 ] || { echo "::error::Preflight failed - refusing to deploy a site with 404 volumes"; exit 1; }
+      - name: Search metadata (canonical, Open Graph, JSON-LD, sitemap.xml)
+        # Adds head tags to every page that lacks them and writes docs/sitemap.xml;
+        # page bodies are not changed. See tools/seo/README.md.
+        run: python3 tools/seo/seo_site.py docs --base https://erisml.org
+
       - name: Setup Pages
         uses: actions/configure-pages@v4
       - name: Upload docs/ artifact
