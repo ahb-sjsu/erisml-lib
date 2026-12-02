@@ -35,6 +35,7 @@ from erisml.ethics.hohfeld import (
     compute_bond_index,
     compute_wilson_observable,
     correlative,
+    gated_path_holonomy,
     negation,
     v4_apply_to_state,
     v4_between,
@@ -236,6 +237,30 @@ Interpretation:
     )
 
 
+def demo_gated_paths() -> None:
+    """A gate fires only from its source positions, so a path of gates can depend on order."""
+    print_section("Gated Paths: A Gate Fires Only From Its Source")
+    promise = SemanticGate.I_PROMISE
+    release = SemanticGate.ONLY_IF_CONVENIENT
+    once = apply_semantic_gate(promise, HohfeldianState.L)
+    twice = apply_semantic_gate(promise, once)
+    print(f'  "{promise.value}" from L -> {once.value}; again -> {twice.value}')
+    for gates in ([release, promise], [promise, release]):
+        holonomy, final, fired = gated_path_holonomy(gates, HohfeldianState.L)
+        steps = ", ".join(
+            f"{g.value} ({'fires' if f else 'no-op'})" for g, f in zip(gates, fired)
+        )
+        print(f"  from L: {steps} -> {final.value}, holonomy {holonomy.value}")
+    print(
+        """
+A second promise changes nothing. The same two gates in the two orders end in different
+positions, although V4 is abelian: whether a gate fires depends on where the path is. Order
+effects in gated paths can come from this, as well as from curvature of the continuous
+connection or a departure from V4.
+"""
+    )
+
+
 def main() -> None:
     """Run all demonstrations."""
     print("\n" + "=" * 70)
@@ -250,6 +275,7 @@ def main() -> None:
     demo_semantic_gates()
     demo_bond_index()
     demo_order_independence()
+    demo_gated_paths()
 
 
 if __name__ == "__main__":

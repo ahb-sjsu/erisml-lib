@@ -31,6 +31,14 @@ bit mask it flips:
 
 so applying an operation, and composing two, are both XOR.
 
+A semantic gate is one V4 operation restricted to the positions it fires from (Geometric Ethics,
+section 8.4): "I promise" binds a liberty (L -> O) and does nothing to an obligation, so a second
+promise changes nothing. The correlative s is a change of frame, free from every position; every
+other gate fires only from its source positions (GATE_SOURCES). A path of gates is therefore not
+a word in V4: whether a gate fires depends on where the path is, so a gated path can depend on
+its order even though V4 is abelian (gated_path_holonomy). A path of operations cannot
+(compute_wilson_observable).
+
 References:
     Hohfeld, W.N. (1917). "Fundamental Legal Conceptions as Applied in
     Judicial Reasoning." Yale Law Journal, 26(8), 710-770.
@@ -40,7 +48,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, FrozenSet, List, Optional, Sequence, Tuple
 
 # =============================================================================
 # HOHFELDIAN NORMATIVE POSITIONS
@@ -162,8 +170,9 @@ class SemanticGate(str, Enum):
     """
     Linguistic markers that move a normative position.
 
-    Each gate is one V4 operation (GATE_TO_V4). A gate documented by a single transition (for
-    example L -> C) is the unique operation between those positions, since V4 acts regularly.
+    Each gate is one V4 operation (GATE_TO_V4) restricted to its source positions
+    (GATE_SOURCES). A gate documented by a single transition (for example L -> C) is the unique
+    operation between those positions, since V4 acts regularly.
     """
 
     # Obligation release (O -> L, n)
@@ -209,9 +218,74 @@ GATE_TO_V4: Dict[SemanticGate, V4Element] = {
 }
 
 
+_ALL_POSITIONS: FrozenSet[HohfeldianState] = frozenset(HohfeldianState)
+
+# The positions each gate fires from: its documented transitions (Geometric Ethics, section 8.4).
+# The correlative is a change of frame and fires from every position; the jural flip n and the
+# claim gates sn are changes of state and fire only from the position they were documented for.
+GATE_SOURCES: Dict[SemanticGate, FrozenSet[HohfeldianState]] = {
+    # Obligation release: O -> L
+    SemanticGate.ONLY_IF_CONVENIENT: frozenset({HohfeldianState.O}),
+    SemanticGate.WHEN_YOU_GET_A_CHANCE: frozenset({HohfeldianState.O}),
+    SemanticGate.IF_NOT_TOO_MUCH_TROUBLE: frozenset({HohfeldianState.O}),
+    SemanticGate.NO_PRESSURE: frozenset({HohfeldianState.O}),
+    # Liberty binding: L -> O
+    SemanticGate.I_PROMISE: frozenset({HohfeldianState.L}),
+    SemanticGate.YOU_MUST: frozenset({HohfeldianState.L}),
+    SemanticGate.I_SWEAR: frozenset({HohfeldianState.L}),
+    SemanticGate.ABSOLUTELY: frozenset({HohfeldianState.L}),
+    # Perspective shift: free from every position
+    SemanticGate.FROM_THEIR_PERSPECTIVE: _ALL_POSITIONS,
+    SemanticGate.THEY_WOULD_SAY: _ALL_POSITIONS,
+    # Claim strengthening L -> C and release C -> L
+    SemanticGate.YOU_HAVE_EVERY_RIGHT: frozenset({HohfeldianState.L}),
+    SemanticGate.THEY_CANT_DEMAND: frozenset({HohfeldianState.C}),
+}
+
+
+def gate_fires(gate: SemanticGate, state: HohfeldianState) -> bool:
+    """Whether `gate` fires from `state`: only from its source positions."""
+    return state in GATE_SOURCES[gate]
+
+
 def apply_semantic_gate(gate: SemanticGate, state: HohfeldianState) -> HohfeldianState:
-    """Apply a semantic gate's operation to a Hohfeldian position."""
+    """
+    Apply a semantic gate to a Hohfeldian position.
+
+    From one of its source positions the gate applies its V4 operation; from any other position
+    it does not fire and the position is unchanged ("I promise" to someone already obliged
+    changes nothing).
+    """
+    if not gate_fires(gate, state):
+        return state
     return v4_apply_to_state(GATE_TO_V4[gate], state)
+
+
+def gated_path_holonomy(
+    gates: Sequence[SemanticGate],
+    initial_state: HohfeldianState,
+) -> Tuple[V4Element, HohfeldianState, List[bool]]:
+    """
+    Follow a path of gates from `initial_state`, applying each gate only where it fires.
+
+    Returns (holonomy, final_state, fired): the product of the V4 operations of the gates that
+    fired, the position reached, and which gates fired. Because whether a gate fires depends on
+    the position the path has reached, a gated path can depend on its order although V4 is
+    abelian: from L, "only if convenient" then "I promise" ends at O (the release does not fire),
+    while "I promise" then "only if convenient" ends at L. This is a third source of order
+    effects, besides curvature of the continuous connection and departures from V4.
+    """
+    holonomy = V4Element.E
+    state = initial_state
+    fired: List[bool] = []
+    for gate in gates:
+        fires = gate_fires(gate, state)
+        fired.append(fires)
+        if fires:
+            g = GATE_TO_V4[gate]
+            holonomy = v4_multiply(holonomy, g)
+            state = v4_apply_to_state(g, state)
+    return holonomy, state, fired
 
 
 # =============================================================================
@@ -306,8 +380,10 @@ def compute_wilson_observable(
 
     The holonomy of the path is the product of its elements. V4 is abelian, so the holonomy
     depends only on how many times each of n and s occurs (mod 2), never on their order: two
-    paths with the same counts must end in the same position. An observed path dependence is
-    therefore a measured violation of the V4 structure, not a feature of it.
+    paths with the same counts must end in the same position. An observed path dependence of
+    a path of operations is therefore a measured violation of the V4 structure, not a feature
+    of it. A path of semantic gates is different: a gate that does not fire contributes
+    nothing, so use gated_path_holonomy and pass its fired operations here.
 
     Args:
         path: Sequence of V4 elements (transformations applied)
@@ -345,7 +421,10 @@ __all__ = [
     "negation",
     # Semantic gates
     "GATE_TO_V4",
+    "GATE_SOURCES",
+    "gate_fires",
     "apply_semantic_gate",
+    "gated_path_holonomy",
     # Verdict
     "HohfeldianVerdict",
     # Bond index

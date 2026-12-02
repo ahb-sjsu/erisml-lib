@@ -9,7 +9,8 @@ These tests verify:
 1. V4's group laws: closure, identity, every element its own inverse, associativity, abelian
 2. The two demonstrated operations, correlative s and negation n, generate exactly V4
 3. The action respects the group law, is faithful, and is regular (one operation per pair)
-4. Semantic gates, the bond index and the Wilson observable on V4
+4. Semantic gates (one V4 operation restricted to its source positions), the bond index and
+   the Wilson observable on V4
 """
 
 import itertools
@@ -17,6 +18,7 @@ import itertools
 import pytest
 
 from erisml.ethics.hohfeld import (
+    GATE_SOURCES,
     GATE_TO_V4,
     HohfeldianState,
     HohfeldianVerdict,
@@ -26,6 +28,8 @@ from erisml.ethics.hohfeld import (
     compute_bond_index,
     compute_wilson_observable,
     correlative,
+    gate_fires,
+    gated_path_holonomy,
     negation,
     v4_apply_to_state,
     v4_between,
@@ -141,10 +145,62 @@ class TestSemanticGates:
         assert apply_semantic_gate(SemanticGate.YOU_HAVE_EVERY_RIGHT, L) == C
         assert apply_semantic_gate(SemanticGate.THEY_CANT_DEMAND, C) == L
 
-    def test_every_gate_is_an_involution(self):
+    def test_every_gate_has_source_positions(self):
+        assert set(GATE_SOURCES) == set(SemanticGate)
+        assert all(GATE_SOURCES[g] for g in SemanticGate)
+
+    def test_from_a_source_a_gate_applies_its_operation(self):
         for gate in SemanticGate:
-            for x in HohfeldianState:
-                assert apply_semantic_gate(gate, apply_semantic_gate(gate, x)) == x
+            for x in GATE_SOURCES[gate]:
+                assert gate_fires(gate, x)
+                assert apply_semantic_gate(gate, x) == v4_apply_to_state(
+                    GATE_TO_V4[gate], x
+                )
+
+    def test_elsewhere_a_gate_does_not_fire(self):
+        for gate in SemanticGate:
+            for x in set(HohfeldianState) - GATE_SOURCES[gate]:
+                assert not gate_fires(gate, x)
+                assert apply_semantic_gate(gate, x) == x
+
+    def test_a_second_promise_changes_nothing(self):
+        """Geometric Ethics section 8.4: a promise made in the obligation stratum does not
+        release it (a total V4 reading would have taken O back to L)."""
+        once = apply_semantic_gate(SemanticGate.I_PROMISE, L)
+        assert once == O and apply_semantic_gate(SemanticGate.I_PROMISE, once) == O
+
+    def test_release_then_rebind_returns(self):
+        released = apply_semantic_gate(SemanticGate.ONLY_IF_CONVENIENT, O)
+        assert released == L
+        assert apply_semantic_gate(SemanticGate.I_PROMISE, released) == O
+
+    def test_the_correlative_is_free_from_every_position(self):
+        for gate in (SemanticGate.FROM_THEIR_PERSPECTIVE, SemanticGate.THEY_WOULD_SAY):
+            assert GATE_SOURCES[gate] == frozenset(HohfeldianState)
+
+
+class TestGatedPaths:
+    def test_holonomy_is_the_product_of_the_gates_that_fired(self):
+        gates = list(SemanticGate) * 2
+        for x in HohfeldianState:
+            holonomy, final, fired = gated_path_holonomy(gates, x)
+            fired_ops = [GATE_TO_V4[g] for g, f in zip(gates, fired) if f]
+            assert compute_wilson_observable(fired_ops, x, final) == (holonomy, True)
+            assert holonomy == v4_between(x, final)  # the action is regular
+
+    def test_a_gated_path_can_depend_on_its_order(self):
+        """V4 is abelian, but whether a gate fires depends on where the path is: the same
+        two gates in the two orders end in different positions."""
+        release, promise = SemanticGate.ONLY_IF_CONVENIENT, SemanticGate.I_PROMISE
+        h1, end1, fired1 = gated_path_holonomy([release, promise], L)
+        h2, end2, fired2 = gated_path_holonomy([promise, release], L)
+        assert (end1, fired1, h1) == (O, [False, True], NEG)
+        assert (end2, fired2, h2) == (L, [True, True], E)
+
+    def test_a_path_of_perspective_shifts_alone_is_order_free(self):
+        gates = [SemanticGate.FROM_THEIR_PERSPECTIVE, SemanticGate.THEY_WOULD_SAY] * 2
+        for x in HohfeldianState:
+            assert gated_path_holonomy(gates, x)[:2] == (E, x)
 
 
 class TestBondIndex:
