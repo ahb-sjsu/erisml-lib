@@ -19,7 +19,6 @@ from erisml.ethics.facts import (
 )
 from erisml.ethics.modules.tier1.core_physical_safety_em import CorePhysicalSafetyEMV2
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
