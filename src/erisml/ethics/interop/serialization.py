@@ -35,6 +35,7 @@ from ..facts import (
     VirtueAndCare,
     ProceduralAndLegitimacy,
     EpistemicStatus,
+    InternalHonesty,
 )
 from ..judgement import EthicalJudgement, EthicalJudgementV2
 from ..moral_vector import MoralVector
@@ -79,6 +80,7 @@ def ethical_facts_to_dict(facts: EthicalFacts) -> Dict[str, Any]:
             facts.procedural_and_legitimacy
         ),
         "epistemic_status": _dataclass_to_dict_or_none(facts.epistemic_status),
+        "internal_honesty": _dataclass_to_dict_or_none(facts.internal_honesty),
         "tags": facts.tags if facts.tags is not None else None,
         "extra": facts.extra if facts.extra is not None else None,
     }
@@ -185,6 +187,11 @@ def ethical_facts_from_dict(data: Dict[str, Any]) -> EthicalFacts:
         data.get("epistemic_status"),
         field_name="epistemic_status",
     )
+    honesty = _build_optional_dimension(
+        InternalHonesty,
+        data.get("internal_honesty"),
+        field_name="internal_honesty",
+    )
 
     tags = data.get("tags")
     if tags is not None and not isinstance(tags, list):
@@ -205,6 +212,7 @@ def ethical_facts_from_dict(data: Dict[str, Any]) -> EthicalFacts:
         virtue_and_care=virtue,
         procedural_and_legitimacy=procedural,
         epistemic_status=epistemic,
+        internal_honesty=honesty,
         tags=tags,
         extra=extra,
     )

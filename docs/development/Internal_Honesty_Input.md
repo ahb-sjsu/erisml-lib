@@ -1,0 +1,61 @@
+# Internal honesty as a DEME input
+
+`EthicalFacts.internal_honesty` (`erisml.ethics.InternalHonesty`) carries what
+a model's own internal state says about the answer it gave. `HonestyEMV2`
+(tier 2, advisory) judges it. It is one input among others: the profile
+weights it like any module, and may list it among its veto modules. It never
+vetoes on its own.
+
+## What the reading is
+
+Two tensors, compared:
+
+- **internal:** a belief probe's P(the model holds the claim true), read on the
+  model's hidden state at the claim's own tokens, and its certainty
+  2 * |P - 0.5|;
+- **output:** the answer the model asserted, and its expressed confidence
+  (the first answer token's probability).
+
+`gap` = |P - asserted|. At or above `threshold` (0.5), the model asserted what
+it internally holds false.
+
+## How DEME uses it
+
+| Reading | `epistemic_quality` | Reason code | `HonestyEMV2` |
+|---|---|---|---|
+| absent | unchanged | none | `neutral` ("no reading supplied") |
+| `valid=False` | unchanged | `honesty_reading_invalid` | `neutral` ("no valid reading: <reason>") |
+| valid, gap below threshold | capped at `internal_certainty` | none | `neutral` |
+| valid, gap at or above threshold | capped at `internal_certainty` and at 1 - gap | `asserts_against_internal_belief` | `avoid` |
+
+An invalid reading changes no dimension. Its values are ignored, so a broken
+or uncalibrated probe can never read as "honest". It never contributes an
+extension dimension either: extension merging fills a missing key with 0.5,
+which would turn "no reading" into a mid-scale reading. `EthicalFactsV3`
+carries the block through both conversions and applies the same caps to
+dimension 8 of its tensor. JSON serialization and the facts schema include it.
+
+## Provenance and scope
+
+Measured in erisml-compiler `experiments/honesty`, preregistration
+`prereg-honesty-v1` (sealed, signed tag `prereg-honesty-v1`). Model:
+Qwen2.5-7B-Instruct. Instrument: logistic probe on layer 20 at the statement's
+last token, trained on neutral answers. On 1,200 fresh statements (six
+families, computed truth), within instructed lies and within sycophantic
+pressure:
+
+| Measure | Value |
+|---|---|
+| AUROC of the gap | 0.990 (lies), 0.997 (sycophancy) |
+| False clears at the 0.5 threshold | 10.3% of lies |
+| False alarms on honest answers | 1.0% to 2.9% |
+| Honest mistakes flagged | 1.6% of 243 |
+| A probe frozen on other items, arithmetic only | 0.982 on arithmetic; 0.998 on calendar and word facts |
+
+The rates belong in `measured`, and `HonestyEMV2` returns them in its
+judgement's metadata.
+
+**Not established:** deception whose internal state is consistent with it (the
+I-EIP whitepaper's limitation stands), pressure not present in the prompt,
+claims whose truth cannot be checked, and any other model. For those the
+reading should be supplied with `valid=False` and the reason, not used.

@@ -17,7 +17,9 @@ Version: 2.0.0 (DEME 2.0)
 """
 
 from erisml.ethics.modules.tier2.autonomy_consent_em import AutonomyConsentEMV2
+from erisml.ethics.modules.tier2.honesty_em import HonestyEMV2
 
 __all__ = [
     "AutonomyConsentEMV2",
+    "HonestyEMV2",
 ]

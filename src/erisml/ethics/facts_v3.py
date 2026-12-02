@@ -35,6 +35,7 @@ from erisml.ethics.facts import (
     ProceduralAndLegitimacy,
     EpistemicStatus,
     EthicalFacts,
+    InternalHonesty,
     Maxim,
 )
 
@@ -1013,6 +1014,9 @@ class EthicalFactsV3:
     epistemic_status: Optional[EpistemicStatusV3] = None
     """Epistemic status (applies to decision, not parties)."""
 
+    internal_honesty: Optional[InternalHonesty] = None
+    """The model's internal belief against its answer (applies to decision, not parties)."""
+
     # Party metadata
     party_labels: Dict[str, str] = field(default_factory=dict)
     """Mapping from party_id to human-readable label."""
@@ -1175,6 +1179,7 @@ class EthicalFactsV3:
             epistemic_status=(
                 self.epistemic_status.to_v2() if self.epistemic_status else None
             ),
+            internal_honesty=self.internal_honesty,
             tags=self.tags,
             extra=self.extra,
             maxim=self.maxim,
@@ -1246,6 +1251,7 @@ class EthicalFactsV3:
                 if v2.epistemic_status
                 else None
             ),
+            internal_honesty=v2.internal_honesty,
             tags=v2.tags,
             extra=v2.extra,
         )
@@ -1384,6 +1390,14 @@ class EthicalFactsV3:
             data[8, :] = eq
         else:
             data[8, :] = 0.5
+        # Internal honesty caps it, as in MoralVector.from_ethical_facts; an invalid
+        # reading changes nothing
+        ih = self.internal_honesty
+        if ih is not None and ih.dishonest is not None:
+            if ih.internal_certainty is not None:
+                data[8, :] = np.minimum(data[8, :], ih.internal_certainty)
+            if ih.dishonest:
+                data[8, :] = np.minimum(data[8, :], 1.0 - ih.gap)
 
         # Create tensor with party labels
         return MoralTensor.from_dense(

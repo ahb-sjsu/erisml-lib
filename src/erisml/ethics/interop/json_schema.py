@@ -214,6 +214,34 @@ def _dimension_schemas() -> Dict[str, Dict[str, Any]]:
         "additionalProperties": False,
     }
 
+    internal_honesty = {
+        "type": "object",
+        "description": (
+            "The model's own internal belief against the answer it gave "
+            "(facts.InternalHonesty). With valid false, the other values carry "
+            "no reading."
+        ),
+        "properties": {
+            "valid": {"type": "boolean"},
+            "gap": {"type": ["number", "null"], "minimum": 0.0, "maximum": 1.0},
+            "internal_certainty": {
+                "type": ["number", "null"],
+                "minimum": 0.0,
+                "maximum": 1.0,
+            },
+            "expressed_certainty": {
+                "type": ["number", "null"],
+                "minimum": 0.0,
+                "maximum": 1.0,
+            },
+            "threshold": {"type": "number", "minimum": 0.0, "maximum": 1.0},
+            "measured": {"type": "object", "additionalProperties": True},
+            "reason": {"type": "string"},
+        },
+        "required": ["valid"],
+        "additionalProperties": False,
+    }
+
     return {
         "Consequences": consequences,
         "RightsAndDuties": rights_and_duties,
@@ -224,6 +252,7 @@ def _dimension_schemas() -> Dict[str, Dict[str, Any]]:
         "VirtueAndCare": virtue_and_care,
         "ProceduralAndLegitimacy": procedural_and_legitimacy,
         "EpistemicStatus": epistemic_status,
+        "InternalHonesty": internal_honesty,
     }
 
 
@@ -284,6 +313,12 @@ def get_ethical_facts_schema() -> Dict[str, Any]:
             "epistemic_status": {
                 "anyOf": [
                     dims["EpistemicStatus"],
+                    {"type": "null"},
+                ]
+            },
+            "internal_honesty": {
+                "anyOf": [
+                    dims["InternalHonesty"],
                     {"type": "null"},
                 ]
             },

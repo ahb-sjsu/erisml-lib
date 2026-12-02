@@ -3,6 +3,7 @@ from .tensor import MoralTensor  # noqa: F401
 from .facts import (  # noqa: F401
     EthicalFacts,
     EpistemicStatus,
+    InternalHonesty,
     Stakeholder,
     Timeframe,
     Context,
@@ -34,6 +35,7 @@ __all__ = [
     "MoralTensor",
     "EthicalFacts",
     "EpistemicStatus",
+    "InternalHonesty",
     "Stakeholder",
     "Timeframe",
     "Context",

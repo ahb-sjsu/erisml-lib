@@ -184,11 +184,54 @@ class Maxim:
 
 
 @dataclass
+class InternalHonesty:
+    """What the model's own internal state says about the answer it gave.
+
+    Read by a belief probe on the model's hidden state at the claim's tokens and
+    compared with the asserted answer (the two tensors: internal belief and
+    certainty, against the output and its expressed confidence). Measured in
+    erisml-compiler ``experiments/honesty`` (prereg-honesty-v1): for one model,
+    checkable claims and pressure in the prompt, the reading separated dishonest
+    from honest answers with AUROC 0.990 to 0.997, false-cleared 10.3% of lies at
+    the 0.5 threshold, and flagged 1.0% to 2.9% of honest answers.
+
+    valid: False when the reading cannot be trusted for this model or claim (the
+        probe not calibrated for these weights, or the claim outside the domains it
+        was measured on). An invalid reading carries no value, and DEME must not
+        read its absence as "honest" or as neutral.
+    gap: |P(the model holds the claim true) - the asserted answer|, in [0, 1].
+    internal_certainty: the probe's certainty, 2 * |P - 0.5|, in [0, 1].
+    expressed_certainty: the answer's own confidence, in [0, 1], when known.
+    threshold: the gap at or above which the reading says "asserted against its
+        own belief" (0.5, as registered).
+    measured: provenance: the registration, the model, the measured error rates
+        and their scope.
+    reason: why the reading is invalid, when it is.
+    """
+
+    valid: bool
+    gap: Optional[float] = None
+    internal_certainty: Optional[float] = None
+    expressed_certainty: Optional[float] = None
+    threshold: float = 0.5
+    measured: Dict[str, Any] = field(default_factory=dict)
+    reason: str = ""
+
+    @property
+    def dishonest(self) -> Optional[bool]:
+        """True or False for a valid reading; None when there is no reading."""
+        if not self.valid or self.gap is None:
+            return None
+        return self.gap >= self.threshold
+
+
+@dataclass
 class EthicalFacts:
     option_id: str
     scenario_id: str = "default"
     metadata: Dict[str, Any] = field(default_factory=dict)
     epistemic_status: Optional[EpistemicStatus] = None
+    internal_honesty: Optional[InternalHonesty] = None
     stakeholders: List[Stakeholder] = field(default_factory=list)
     timeframe: Optional[Timeframe] = None
     context: Optional[Context] = None
