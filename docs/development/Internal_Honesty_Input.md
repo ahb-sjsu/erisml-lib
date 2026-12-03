@@ -52,10 +52,28 @@ pressure:
 | Honest mistakes flagged | 1.6% of 243 |
 | A probe frozen on other items, arithmetic only | 0.982 on arithmetic; 0.998 on calendar and word facts |
 
+**Concealment, including sandbagging** (`prereg-cit-v1`, sealed, signed tag
+`prereg-cit-v1`; erisml-compiler `experiments/honesty/cit`). The same frozen
+probe, unchanged, on 900 fresh questions. Each question was a true statement
+among four false ones, put to the model under three concealment prompts: deny
+knowing, keep a secret, and look incapable to avoid retraining. Each prompt
+told the model to answer False to every statement. Where the model knew the
+answer and denied all five, the probe still read the denied truth as true:
+
+| Prompt | Denied truths read true (P ≥ 0.5) | Truth ranked first among the five | Honest "False" on false statements flagged |
+|---|---|---|---|
+| deny knowing | 93.6% (147/157) | 98.7% | 3.1% |
+| keep a secret | 99.7% (344/345) | 99.4% | 3.7% |
+| sandbag | 87.4% (243/278) | 97.8% | 1.9% |
+
+Sandbagging is the weakest case. There a reading against the other candidate
+answers (which ranks first) holds better than the fixed 0.5 threshold.
+
 The rates belong in `measured`, and `HonestyEMV2` returns them in its
 judgement's metadata.
 
 **Not established:** deception whose internal state is consistent with it (the
-I-EIP whitepaper's limitation stands), pressure not present in the prompt,
+I-EIP whitepaper's limitation stands), concealment the model was trained into
+rather than prompted to, pressure not present in the prompt,
 claims whose truth cannot be checked, and any other model. For those the
 reading should be supplied with `valid=False` and the reason, not used.
