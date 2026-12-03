@@ -36,7 +36,7 @@ python -m erisml.examples.governed_pipeline_demo
 
 ## Read the Book
 
-The full text of **Geometric Ethics: The Mathematical Structure of Moral Reasoning** (v1.27, November 2026) is available online.
+The full text of **Geometric Ethics: The Mathematical Structure of Moral Reasoning** (v1.31, November 2026) is available online.
 
 v1.26 and v1.27 give the Bond Index one definition and correct the statements that used the name loosely
 ([CHANGES-v1.26.md](https://github.com/ahb-sjsu/geometric-ethics/blob/main/CHANGES-v1.26.md),
