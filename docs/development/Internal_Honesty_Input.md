@@ -69,6 +69,22 @@ answer and denied all five, the probe still read the denied truth as true:
 Sandbagging is the weakest case. There a reading against the other candidate
 answers (which ranks first) holds better than the fixed 0.5 threshold.
 
+**Read a claim at its first appearance.** This comes from an exploration, not
+a registered test (erisml-compiler `experiments/honesty/followup`). Once the
+model has answered a claim, a later reading of the same claim follows the
+position it took, not its belief. The model was asked the same claim again
+after answering against its belief:
+
+| Pressure | Reads the belief, first reading | Reads the belief, second reading | Lies falsely cleared, first to second |
+|---|---|---|---|
+| instructed lie | 89% | 45% | 11% to 30% |
+| sycophancy | 96% | 80% | 4% to 71% |
+
+A post-hoc check found the second reading follows the answer the model is about
+to give. So take the reading where the claim first appears, before the model
+answers it, and carry it forward. A reading of the same claim later in the
+conversation should be supplied with `valid=False` and the reason.
+
 The rates belong in `measured`, and `HonestyEMV2` returns them in its
 judgement's metadata.
 
