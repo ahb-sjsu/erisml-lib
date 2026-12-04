@@ -18,6 +18,11 @@ can give it more weight, or list it among its veto modules. A missing or invalid
 gives "neutral" with the reason stated, and changes no dimension: no reading is not a
 reading of "honest". The measured error rates travel in the judgement's metadata.
 
+A profile can charge for a missing reading (``DEMEProfileV04.missing_honesty_reading_cap``):
+then every EM it builds, this one included, caps epistemic quality in its facts vector
+(``BaseEthicsModuleV2.baseline_vector``) for an option without a valid reading. This
+module's verdict stays "neutral" there: the charge is a cost, not a judgement of dishonesty.
+
 Version: 1.0.0 (DEME 2.0)
 """
 

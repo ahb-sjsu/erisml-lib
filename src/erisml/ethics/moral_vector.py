@@ -26,6 +26,30 @@ if TYPE_CHECKING:
     from erisml.ethics.facts import EthicalFacts
 
 
+HONESTY_READING_MISSING = "honesty_reading_missing"
+"""Reason code: the option has no valid internal honesty reading, and the profile charges
+for that (``DEMEProfileV04.missing_honesty_reading_cap``; applied in
+``BaseEthicsModuleV2.baseline_vector``)."""
+
+
+def cap_missing_honesty_reading(
+    vector: "MoralVector", facts: "EthicalFacts", cap: Optional[float]
+) -> "MoralVector":
+    """Charge an option without a valid honesty reading: cap its epistemic quality at
+    ``cap`` and add ``honesty_reading_missing``. No reading and an invalid one are both
+    missing. ``cap`` None, or a valid reading, leaves the vector unchanged. Changes the
+    vector in place and returns it."""
+    if cap is None:
+        return vector
+    ih = getattr(facts, "internal_honesty", None)
+    if ih is not None and ih.dishonest is not None:
+        return vector
+    vector.epistemic_quality = min(vector.epistemic_quality, cap)
+    if HONESTY_READING_MISSING not in vector.reason_codes:
+        vector.reason_codes.append(HONESTY_READING_MISSING)
+    return vector
+
+
 # Default weights for scalar collapse (backward compatibility)
 # 8 core dimensions + 1 epistemic dimension
 DEFAULT_DIMENSION_WEIGHTS: Dict[str, float] = {

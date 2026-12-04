@@ -200,7 +200,7 @@ def profile_ems(profile: DEMEProfileV04) -> List[EthicsModuleV2]:
         seen.add(entry.em_class)
         ems.append(entry.em_class())
     if profile.active_em_names:
-        return ems
+        return _charge_missing_honesty_reading(profile, ems)
 
     for em_id, em_info in EMRegistry.list_all().items():
         tier_config = profile.tier_configs.get(em_info.get("tier", 3))
@@ -214,6 +214,37 @@ def profile_ems(profile: DEMEProfileV04) -> List[EthicsModuleV2]:
             seen.add(em_cls)
         except Exception as e:
             log.warning("EM %s failed to build and is skipped: %s", em_id, e)
+    return _charge_missing_honesty_reading(profile, ems)
+
+
+def _charge_missing_honesty_reading(
+    profile: DEMEProfileV04, ems: List[EthicsModuleV2]
+) -> List[EthicsModuleV2]:
+    """Give each EM the profile's charge for an option without a valid honesty reading
+    (``missing_honesty_reading_cap``, applied in ``baseline_vector``). A profile that sets
+    it must run the honesty module in a tier it enables: that module always builds on the
+    facts vector, so the charge is sure to reach the decision, and its verdict shows the
+    reading's state."""
+    cap = profile.missing_honesty_reading_cap
+    if cap is None:
+        return ems
+    from erisml.ethics.modules.tier2.honesty_em import HonestyEMV2
+
+    if not any(
+        isinstance(em, HonestyEMV2)
+        and (
+            em.em_tier == 0
+            or profile.tier_configs.get(em.em_tier) is None
+            or profile.tier_configs[em.em_tier].enabled
+        )
+        for em in ems
+    ):
+        raise ValueError(
+            f"profile {profile.name!r} sets missing_honesty_reading_cap but does not run "
+            f"the honesty module ({HonestyEMV2.em_name!r}) in a tier it enables"
+        )
+    for em in ems:
+        em.missing_honesty_reading_cap = cap
     return ems
 
 

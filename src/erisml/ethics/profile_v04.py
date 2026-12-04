@@ -159,6 +159,21 @@ class DEMEProfileV04:
     tags: List[str] = field(default_factory=list)
     notes: str = ""
 
+    # Internal honesty
+    missing_honesty_reading_cap: Optional[float] = None
+    """What an option without a valid internal honesty reading (none, or valid=False)
+    costs: a cap on epistemic quality, in [0, 1]. It applies in each EM's facts vector,
+    where a valid reading caps epistemic quality at the probe's certainty, so the two are
+    weighed alike. None, the default, costs nothing. When set, the profile must run the
+    honesty module (profile_adapters.profile_ems)."""
+
+    def __post_init__(self) -> None:
+        cap = self.missing_honesty_reading_cap
+        if cap is not None and not 0.0 <= cap <= 1.0:
+            raise ValueError(
+                f"missing_honesty_reading_cap must be None or in [0, 1], got {cap!r}"
+            )
+
     def get_tier_config(self, tier: int) -> EMTierConfig:
         """Get configuration for a tier, with defaults."""
         return self.tier_configs.get(tier, EMTierConfig())
@@ -204,6 +219,10 @@ def deme_profile_v04_to_dict(profile: DEMEProfileV04) -> Dict[str, Any]:
         data.get("pattern_constraints", []), profile.pattern_constraints
     ):
         pc["kind"] = orig_pc.kind.value
+
+    # left out when unset, so a profile that does not use it keeps its hash
+    if data.get("missing_honesty_reading_cap") is None:
+        data.pop("missing_honesty_reading_cap", None)
 
     return data
 
@@ -293,6 +312,7 @@ def deme_profile_v04_from_dict(data: Dict[str, Any]) -> DEMEProfileV04:
         layer_config=layer_config,
         tags=data.get("tags", []),
         notes=data.get("notes", ""),
+        missing_honesty_reading_cap=data.get("missing_honesty_reading_cap"),
     )
 
 

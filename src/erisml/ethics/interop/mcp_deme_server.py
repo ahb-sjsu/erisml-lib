@@ -461,6 +461,7 @@ def list_profiles_v2() -> List[Dict[str, Any]]:
                     }
                     for k, v in profile.tier_configs.items()
                 },
+                "missing_honesty_reading_cap": profile.missing_honesty_reading_cap,
                 "moral_dimension_weights": {
                     "physical_harm": profile.moral_dimension_weights.physical_harm,
                     "rights_respect": profile.moral_dimension_weights.rights_respect,

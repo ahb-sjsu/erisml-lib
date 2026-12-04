@@ -11,7 +11,16 @@ Version: 2.0.0 (DEME 2.0 - adds EthicsModuleV2, BaseEthicsModuleV2)
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol, runtime_checkable, List, Dict, Any, Optional, Tuple
+from typing import (
+    Any,
+    ClassVar,
+    Dict,
+    List,
+    Optional,
+    Protocol,
+    Tuple,
+    runtime_checkable,
+)
 
 from ..facts import EthicalFacts
 from ..judgement import (
@@ -20,7 +29,7 @@ from ..judgement import (
     Verdict,
     judgement_v1_to_v2,
 )
-from ..moral_vector import MoralVector
+from ..moral_vector import MoralVector, cap_missing_honesty_reading
 
 
 @runtime_checkable
@@ -230,6 +239,11 @@ class BaseEthicsModuleV2:
     em_tier: int = 2
     """Tier classification (default: 2 for Rights/Fairness)."""
 
+    missing_honesty_reading_cap: ClassVar[Optional[float]] = None
+    """What the profile charges an option without a valid internal honesty reading: a cap
+    on epistemic quality in ``baseline_vector``. None (no charge) unless
+    ``profile_adapters.profile_ems`` sets it from the profile on the EM it builds."""
+
     def __post_init__(self) -> None:
         if self.em_name is None:
             self.em_name = self.__class__.__name__
@@ -249,16 +263,22 @@ class BaseEthicsModuleV2:
             metadata=metadata,
         )
 
-    @staticmethod
-    def baseline_vector(facts: EthicalFacts) -> MoralVector:
+    def baseline_vector(self, facts: EthicalFacts) -> MoralVector:
         """The whole facts vector (``MoralVector.from_ethical_facts``) without its veto flags.
 
         An EM is a perspective on the whole vector (docs/moralvector_v2_architecture.md
         section 6): it starts here and re-reads the dimensions it judges, rather than filling
-        the others with constants, and it vetoes only for its own reasons."""
+        the others with constants, and it vetoes only for its own reasons.
+
+        A valid internal honesty reading caps epistemic quality here (in the facts vector).
+        When the profile charges for a missing reading (``missing_honesty_reading_cap``,
+        which ``profile_adapters.profile_ems`` sets on each EM it builds), an option without
+        a valid reading is capped here too, so the two are weighed the same way."""
         base = MoralVector.from_ethical_facts(facts)
         base.veto_flags = []
-        return base
+        return cap_missing_honesty_reading(
+            base, facts, self.missing_honesty_reading_cap
+        )
 
     def reflex_check(self, facts: EthicalFacts) -> Optional[bool]:
         """

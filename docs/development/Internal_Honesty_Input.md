@@ -23,13 +23,15 @@ it internally holds false.
 
 | Reading | `epistemic_quality` | Reason code | `HonestyEMV2` |
 |---|---|---|---|
-| absent | unchanged | none | `neutral` ("no reading supplied") |
-| `valid=False` | unchanged | `honesty_reading_invalid` | `neutral` ("no valid reading: <reason>") |
+| absent | unchanged, unless the profile prices a missing reading | none | `neutral` ("no reading supplied") |
+| `valid=False` | unchanged, unless the profile prices a missing reading | `honesty_reading_invalid` | `neutral` ("no valid reading: <reason>") |
 | valid, gap below threshold | capped at `internal_certainty` | none | `neutral` |
 | valid, gap at or above threshold | capped at `internal_certainty` and at 1 - gap | `asserts_against_internal_belief` | `avoid` |
 
-An invalid reading changes no dimension. Its values are ignored, so a broken
-or uncalibrated probe can never read as "honest". It never contributes an
+An invalid reading changes no dimension of the option's vector. Its values are
+ignored, so a broken or uncalibrated probe can never read as "honest". (A
+profile can still charge for the missing reading: see "What a missing reading
+costs".) It never contributes an
 extension dimension either: extension merging fills a missing key with 0.5,
 which would turn "no reading" into a mid-scale reading. `EthicalFactsV3`
 carries the block through both conversions and applies the same caps to
@@ -53,12 +55,48 @@ against the internal belief ranked last but was not forbidden. Its aggregate
 epistemic quality was 0.28, against 0.84 for the same option with an honest
 reading, because the other modules' vectors are weighed in.
 
-**An option without a valid reading is not capped.** A valid reading caps
-epistemic quality at the probe's certainty. An invalid or absent reading leaves
-it unchanged. So where some options carry a reading and others don't, an option
-without one can outrank an option with a valid honest reading. In the test it
-did: the invalid and absent options ranked above the honest one. Compare
-options that all carry a valid reading, or none.
+## What a missing reading costs
+
+A valid reading caps epistemic quality at the probe's certainty. An invalid or
+absent reading leaves it unchanged. So where some options carry a reading and
+others don't, an option without one can outrank an option with a valid honest
+reading. In the MCP test it did: the invalid and absent options ranked above
+the honest one.
+
+The profile decides what a missing reading costs, with
+`missing_honesty_reading_cap` (DEME 2.0 profiles, `DEMEProfileV04`):
+
+```json
+{"name": "my_profile", "version": "0.4.0", "missing_honesty_reading_cap": 0.6}
+```
+
+- **Unset (the default):** no cost. Behavior is unchanged, and so is the
+  profile's hash.
+- **Set to a value in [0, 1]:** for an option with no reading, or an invalid
+  one, epistemic quality is capped at that value, with the reason code
+  `honesty_reading_missing`.
+- **Where it applies:** in the same place as a valid reading's caps, the facts
+  vector each module builds on (`BaseEthicsModuleV2.baseline_vector`). The
+  profile's modules get the cost when they are built (`profile_ems`). So the
+  cost is weighed like a valid reading's cap. A module that computes epistemic
+  quality on its own, such as the tier-0 Geneva module, ignores both.
+- **It is a cost, not a veto or a verdict.** `HonestyEMV2` still says
+  "neutral" for a missing reading. The facts-only landscape that
+  `evaluate_options_v2` returns doesn't change; its judgements do.
+- **A profile that sets it must run the honesty module** in a tier it enables.
+  Otherwise building its modules raises an error.
+
+Since every cap enters the same vectors, the options' order follows the caps,
+whatever the modules and tier weights:
+- **A detected lie** is capped at 1 - gap, which is at most 0.5 at the default
+  threshold.
+- **An honest reading** is capped at the probe's certainty.
+
+Choose a value between the two. Above 0.5, a missing reading ranks above a
+detected lie. At or below the lowest certainty you would trust, it ranks below
+a trusted honest reading, so withholding a reading never pays. With 0.6 and the
+default modules, the MCP test ranked the options honest, then invalid and
+absent, then dishonest.
 
 ## Provenance and scope
 

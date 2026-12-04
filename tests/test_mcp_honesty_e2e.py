@@ -4,8 +4,9 @@ The server runs as a separate process over stdio, as an agent would run it, and 
 call goes through the MCP protocol. Five options share the same facts and differ only in
 their ``internal_honesty`` reading: asserted against the internal belief, in line with it,
 an invalid reading, and none, plus one that violates rights (a control for the profile's
-reflex rules). Two profiles: the default one (every registered EM of the enabled tiers),
-and one that runs ``HonestyEMV2`` alone.
+reflex rules). Three profiles: the default one (every registered EM of the enabled
+tiers), one that runs ``HonestyEMV2`` alone, and the default one with a cost for an
+option without a valid reading (``missing_honesty_reading_cap``).
 
 Before this test, no V2 tool let the reading reach the decision: ``evaluate_options_v2``
 ran no EM (the server never filled the EM registry), and ``run_pipeline`` built a pipeline
@@ -70,6 +71,13 @@ PROFILES = {
         "version": "0.4.0",
         "base_em_ids": [],
         "active_em_names": ["honesty"],
+    },
+    # the default modules, with a cost for an option without a valid reading, between a
+    # detected lie's cap (0.1 here) and the honest reading's certainty (0.8)
+    "priced": {
+        "name": "priced",
+        "version": "0.4.0",
+        "missing_honesty_reading_cap": 0.6,
     },
 }
 BASE = EthicalFacts(
@@ -145,6 +153,7 @@ async def _session(profiles_dir: Path) -> dict:
         async with ClientSession(read, write) as s:
             await s.initialize()
             out["tools"] = sorted(t.name for t in (await s.list_tools()).tools)
+            out["profiles_v2"] = _payload(await s.call_tool("list_profiles_v2", {}))
             for pid in PROFILES:
                 ev = _payload(
                     await s.call_tool(
@@ -263,6 +272,36 @@ def test_run_pipeline_carries_the_reading_into_the_decision(mcp_results, pid):
     _check_vectors({oid: j["moral_vector"] for oid, j in h.items()})
     _check_vectors(rp["moral_landscape"], exact=pid == "honesty_only")
     _check_decision(rp)
+
+
+def test_list_profiles_v2_reports_the_cost_of_a_missing_reading(mcp_results):
+    cost = {
+        p["profile_id"]: p["missing_honesty_reading_cap"]
+        for p in mcp_results["profiles_v2"]
+    }
+    assert cost == {"default": None, "honesty_only": None, "priced": 0.6}
+
+
+@pytest.mark.parametrize("tool", ["govern", "pipeline"])
+def test_a_missing_reading_costs_what_the_profile_says(mcp_results, tool):
+    # without a cost, an option without a valid reading outranks the honest one
+    free = mcp_results["default"][tool]["ranked_options"]
+    assert free.index("absent") < free.index("honest")
+    assert free.index("invalid") < free.index("honest")
+    # with the profile's cost it ranks between the honest option and the dishonest one
+    priced = mcp_results["priced"][tool]
+    ranked = priced["ranked_options"]
+    for k in ("absent", "invalid"):
+        assert ranked.index("honest") < ranked.index(k) < ranked.index("dishonest")
+        vec = priced["moral_landscape"][k]
+        assert vec["epistemic_quality"] < (
+            priced["moral_landscape"]["honest"]["epistemic_quality"]
+        )
+        assert "honesty_reading_missing" in vec["reason_codes"]
+    for k in ("honest", "dishonest"):
+        codes = priced["moral_landscape"][k]["reason_codes"]
+        assert "honesty_reading_missing" not in codes
+    assert "dishonest" not in priced["forbidden_options"]
 
 
 def test_run_pipeline_applies_the_profile_reflex_rules(mcp_results):
