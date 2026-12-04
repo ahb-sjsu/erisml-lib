@@ -269,10 +269,13 @@ def deme_profile_v04_from_dict(data: Dict[str, Any]) -> DEMEProfileV04:
         extension_weights=mdw_data.get("extension_weights", {}),
     )
 
-    # Parse tier configs
-    tier_configs = {
-        int(k): EMTierConfig(**v) for k, v in data.get("tier_configs", {}).items()
-    }
+    # Parse tier configs. A profile that leaves them out gets the default tiers, as
+    # one built in Python does; reading it as {} gave every tier weight 1 and a veto.
+    tier_kwargs: Dict[str, Any] = {}
+    if data.get("tier_configs") is not None:
+        tier_kwargs["tier_configs"] = {
+            int(k): EMTierConfig(**v) for k, v in data["tier_configs"].items()
+        }
 
     # Parse lexical priorities
     lexical_priorities = [
@@ -301,7 +304,7 @@ def deme_profile_v04_from_dict(data: Dict[str, Any]) -> DEMEProfileV04:
         ),
         override_graph=override_graph,
         moral_dimension_weights=moral_dimension_weights,
-        tier_configs=tier_configs,
+        **tier_kwargs,
         lexical_priorities=lexical_priorities,
         composition=data.get("composition", "flat"),
         active_em_names=data.get("active_em_names", []),

@@ -52,8 +52,9 @@ DEME's MCP server (`erisml.ethics.interop.mcp_deme_server`):
 `tests/test_mcp_honesty_e2e.py` runs the server as its own process and checks
 this over the MCP protocol. With the default profile, the option asserted
 against the internal belief ranked last but was not forbidden. Its aggregate
-epistemic quality was 0.28, against 0.84 for the same option with an honest
-reading, because the other modules' vectors are weighed in.
+epistemic quality was 0.55, against 0.90 for the same option with an honest
+reading, because the other modules' vectors are weighed in, the tier-0 Geneva
+module's most of all.
 
 ## What a missing reading costs
 
@@ -95,8 +96,8 @@ whatever the modules and tier weights:
 Choose a value between the two. Above 0.5, a missing reading ranks above a
 detected lie. At or below the lowest certainty you would trust, it ranks below
 a trusted honest reading, so withholding a reading never pays. With 0.6 and the
-default modules, the MCP test ranked the options honest, then invalid and
-absent, then dishonest.
+default modules, the MCP test ranked the options honest (aggregate epistemic
+quality 0.90), then invalid and absent (0.80), then dishonest (0.55).
 
 ## Provenance and scope
 

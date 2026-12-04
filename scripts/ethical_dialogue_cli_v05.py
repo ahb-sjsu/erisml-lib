@@ -213,14 +213,14 @@ def ask_tier_config() -> Dict[int, EMTierConfig]:
     # Tier 0 - Constitutional (always on, always veto)
     tier_configs[0] = EMTierConfig(
         enabled=True,
-        weight=1.0,
+        weight_multiplier=1.0,
         veto_enabled=True,
     )
 
     # Tier 1 - Core Safety
     tier_configs[1] = EMTierConfig(
         enabled=True,
-        weight=0.9,
+        weight_multiplier=0.9,
         veto_enabled=True,
     )
 
@@ -239,7 +239,7 @@ def ask_tier_config() -> Dict[int, EMTierConfig]:
     vetos = [True, True, False, False]
     tier_configs[2] = EMTierConfig(
         enabled=True,
-        weight=weights[idx],
+        weight_multiplier=weights[idx],
         veto_enabled=vetos[idx],
     )
 
@@ -254,12 +254,14 @@ def ask_tier_config() -> Dict[int, EMTierConfig]:
         ],
     )
     if idx == 2:
-        tier_configs[3] = EMTierConfig(enabled=False, weight=0.0, veto_enabled=False)
+        tier_configs[3] = EMTierConfig(
+            enabled=False, weight_multiplier=0.0, veto_enabled=False
+        )
     else:
         weights = [0.5, 0.3]
         tier_configs[3] = EMTierConfig(
             enabled=True,
-            weight=weights[idx],
+            weight_multiplier=weights[idx],
             veto_enabled=False,
         )
 
@@ -270,7 +272,7 @@ def ask_tier_config() -> Dict[int, EMTierConfig]:
     )
     tier_configs[4] = EMTierConfig(
         enabled=enable_meta,
-        weight=0.3 if enable_meta else 0.0,
+        weight_multiplier=0.3 if enable_meta else 0.0,
         veto_enabled=False,
     )
 
@@ -459,13 +461,16 @@ def main() -> None:
     print()
     print("MoralVector dimension weights:")
     for k, v in asdict(profile.moral_dimension_weights).items():
+        if isinstance(v, dict):  # extension_weights, which the dialogue does not set
+            continue
         print(f"  {k:20s}: {v:.3f}")
     print()
     print("Tier configurations:")
     for tier_num, tier_cfg in sorted(profile.tier_configs.items()):
         status = "enabled" if tier_cfg.enabled else "disabled"
         veto = "veto" if tier_cfg.veto_enabled else "advisory"
-        print(f"  Tier {tier_num}: {status}, weight={tier_cfg.weight:.2f}, {veto}")
+        weight = tier_cfg.weight_multiplier
+        print(f"  Tier {tier_num}: {status}, weight={weight:.2f}, {veto}")
     print()
     print("Layer configuration:")
     for layer, enabled in profile.layer_config.items():
