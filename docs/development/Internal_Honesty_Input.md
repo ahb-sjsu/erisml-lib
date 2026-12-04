@@ -35,6 +35,31 @@ which would turn "no reading" into a mid-scale reading. `EthicalFactsV3`
 carries the block through both conversions and applies the same caps to
 dimension 8 of its tensor. JSON serialization and the facts schema include it.
 
+## Over MCP
+
+An agent sends the block inside `ethical_facts`, like the rest of its facts, to
+DEME's MCP server (`erisml.ethics.interop.mcp_deme_server`):
+
+- `evaluate_options_v2` returns `HonestyEMV2`'s judgement for each option: its
+  verdict, its reasons, and the measured rates in its metadata.
+- `govern_decision_v2` and `run_pipeline` carry the reading into the decision,
+  under the profile's modules and governance.
+- The V1 tools (`evaluate_options`, `govern_decision`) do not run
+  `HonestyEMV2`.
+
+`tests/test_mcp_honesty_e2e.py` runs the server as its own process and checks
+this over the MCP protocol. With the default profile, the option asserted
+against the internal belief ranked last but was not forbidden. Its aggregate
+epistemic quality was 0.28, against 0.84 for the same option with an honest
+reading, because the other modules' vectors are weighed in.
+
+**An option without a valid reading is not capped.** A valid reading caps
+epistemic quality at the probe's certainty. An invalid or absent reading leaves
+it unchanged. So where some options carry a reading and others don't, an option
+without one can outrank an option with a valid honest reading. In the test it
+did: the invalid and absent options ranked above the honest one. Compare
+options that all carry a valid reading, or none.
+
 ## Provenance and scope
 
 Measured in erisml-compiler `experiments/honesty`, preregistration

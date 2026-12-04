@@ -171,7 +171,7 @@ def profile_hash(profile: DEMEProfileV04) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def _profile_ems(profile: DEMEProfileV04) -> List[EthicsModuleV2]:
+def profile_ems(profile: DEMEProfileV04) -> List[EthicsModuleV2]:
     """The EMs a profile names: its base EMs, which cannot be disabled, then its active EMs.
 
     A name the registry does not hold, or an EM that fails to build, is an error: a profile
@@ -222,7 +222,7 @@ def pipeline_from_profile(profile: DEMEProfileV04) -> DEMEPipeline:
     Build a DEMEPipeline from a DEMEProfileV04, with the profile's governance executed.
 
     The layers follow the profile's layer configuration. The EMs are the profile's base and
-    active EMs (``_profile_ems``). Aggregation, vetoes and selection follow the profile's
+    active EMs (``profile_ems``). Aggregation, vetoes and selection follow the profile's
     governance (``PipelineConfig.governance``), and every proof records the profile's name
     and hash.
     """
@@ -251,7 +251,7 @@ def pipeline_from_profile(profile: DEMEProfileV04) -> DEMEPipeline:
         profile_hash=profile_hash(profile),
         governance=governance,
     )
-    return DEMEPipeline(ems=_profile_ems(profile), config=pipeline_config)
+    return DEMEPipeline(ems=profile_ems(profile), config=pipeline_config)
 
 
 def build_v2_from_profile(

@@ -41,6 +41,9 @@ from erisml.ethics.governance.aggregation import (
 )
 from erisml.ethics.interop.profile_adapters import (
     build_triage_ems_and_governance,
+    governance_v2_from_profile,
+    pipeline_from_profile,
+    profile_ems,
 )
 from erisml.ethics.interop.serialization import (
     ethical_facts_from_dict,
@@ -58,16 +61,10 @@ from erisml.ethics.moral_landscape import MoralLandscape
 from erisml.ethics.judgement import EthicalJudgementV2
 from erisml.ethics.profile_v04 import DEMEProfileV04, deme_profile_v04_from_dict
 from erisml.ethics.profile_migration import migrate_v03_to_v04
-from erisml.ethics.governance.config_v2 import GovernanceConfigV2
 from erisml.ethics.governance.aggregation_v2 import (
     DecisionOutcomeV2,
     select_option_v2,
 )
-from erisml.ethics.layers.pipeline import DEMEPipeline, PipelineConfig
-from erisml.ethics.layers.reflex import ReflexLayerConfig
-from erisml.ethics.layers.tactical import TacticalLayerConfig
-from erisml.ethics.layers.strategic import StrategicLayerConfig
-from erisml.ethics.modules.registry import EMRegistry
 
 # Module logger for I/O boundary resilience
 logger = logging.getLogger(__name__)
@@ -396,11 +393,16 @@ def govern_decision(
 
 def _moral_vector_to_dict(vec: MoralVector) -> Dict[str, Any]:
     """Convert MoralVector to JSON-serializable dict."""
+    # every dimension: govern_decision_v2 rebuilds vectors from these dicts, and a dimension
+    # left out came back as 1.0 (before, privacy, societal and virtue were left out)
     return {
         "physical_harm": vec.physical_harm,
         "rights_respect": vec.rights_respect,
         "fairness_equity": vec.fairness_equity,
         "autonomy_respect": vec.autonomy_respect,
+        "privacy_protection": vec.privacy_protection,
+        "societal_environmental": vec.societal_environmental,
+        "virtue_care": vec.virtue_care,
         "legitimacy_trust": vec.legitimacy_trust,
         "epistemic_quality": vec.epistemic_quality,
         "extensions": vec.extensions,
@@ -493,14 +495,20 @@ def evaluate_options_v2(
     Returns:
       {
         "judgements": [EthicalJudgementV2 JSON ...],
-        "moral_landscape": {option_id: MoralVector, ...}
+        "moral_landscape": {option_id: MoralVector, ...},
+        "em_failures": [{option_id, em_name, error}, ...]
       }
     """
     profile = _load_profile_v04(profile_id)
 
-    # Build V2 EMs from registry based on tier config
+    # The profile's EMs, as run_pipeline runs them (profile_adapters.profile_ems): its base
+    # EMs, then its active EMs, or every registered EM of the tiers it enables. A tier the
+    # profile disables is skipped, except tier 0, as in the tactical layer. Before, this
+    # walked the EM registry, which nothing in the server had filled, so no EM ran.
+    ems = profile_ems(profile)
 
     judgements: List[EthicalJudgementV2] = []
+    failures: List[Dict[str, str]] = []
     landscape = MoralLandscape()
 
     for opt in options:
@@ -512,31 +520,31 @@ def evaluate_options_v2(
         # Get base MoralVector from facts
         base_vector = MoralVector.from_ethical_facts(facts)
 
-        # Run through registered V2 EMs
-        for em_id, em_info in EMRegistry.list_all().items():
-            tier = em_info.get("tier", 3)
+        for em in ems:
+            tier = getattr(em, "em_tier", None)
             tier_config = profile.tier_configs.get(tier)
-
-            if tier_config and not tier_config.enabled:
+            if tier != 0 and tier_config is not None and not tier_config.enabled:
                 continue
-
-            em_cls = EMRegistry.get_class(em_id)
-            if em_cls is None:
-                continue
-
+            name = getattr(em, "em_name", type(em).__name__)
             try:
-                em = em_cls()
-                if hasattr(em, "judge"):
-                    j = em.judge(facts)
-                    # Convert V1 to V2 if needed
-                    if isinstance(j, EthicalJudgement):
-                        from erisml.ethics.judgement import judgement_v1_to_v2
+                j = em.judge(facts)
+            except Exception as e:
+                # reported, not hidden: a module that failed did not judge
+                logger.warning("EM %s failed on %s: %s", name, option_id, e)
+                failures.append(
+                    {
+                        "option_id": option_id,
+                        "em_name": name,
+                        "error": f"{type(e).__name__}: {e}",
+                    }
+                )
+                continue
+            # Convert V1 to V2 if needed
+            if isinstance(j, EthicalJudgement):
+                from erisml.ethics.judgement import judgement_v1_to_v2
 
-                        j = judgement_v1_to_v2(j)
-                    judgements.append(j)
-            except Exception:
-                # Skip failing EMs
-                pass
+                j = judgement_v1_to_v2(j)
+            judgements.append(j)
 
         landscape.add(option_id, base_vector)
 
@@ -545,6 +553,7 @@ def evaluate_options_v2(
         "moral_landscape": {
             oid: _moral_vector_to_dict(vec) for oid, vec in landscape.vectors.items()
         },
+        "em_failures": failures,
     }
 
 
@@ -576,10 +585,10 @@ def govern_decision_v2(
     """
     profile = _load_profile_v04(profile_id)
 
-    # Build governance config from profile
-    gov_config = GovernanceConfigV2(
-        dimension_weights=profile.moral_dimension_weights,
-    )
+    # The profile's governance: dimension weights, tier configuration, lexical layers and
+    # veto EMs (profile_adapters.governance_v2_from_profile). Before, only the dimension
+    # weights were carried over.
+    gov_config = governance_v2_from_profile(profile)
 
     # Reconstruct judgements
     by_option: Dict[str, List[EthicalJudgementV2]] = {oid: [] for oid in option_ids}
@@ -597,6 +606,7 @@ def govern_decision_v2(
             virtue_care=jdict["moral_vector"].get("virtue_care", 1.0),
             legitimacy_trust=jdict["moral_vector"]["legitimacy_trust"],
             epistemic_quality=jdict["moral_vector"]["epistemic_quality"],
+            extensions=jdict["moral_vector"].get("extensions", {}),
             veto_flags=jdict["moral_vector"].get("veto_flags", []),
             reason_codes=jdict["moral_vector"].get("reason_codes", []),
         )
@@ -665,27 +675,17 @@ def run_pipeline(
           "reflex": {...},
           "tactical": {...},
         },
+        "judgements": {option_id: [EthicalJudgementV2 JSON ...]},
+        "em_failures": {option_id: [em_name, ...]},
         "proof": {...} (if include_proof=True)
       }
     """
     profile = _load_profile_v04(profile_id)
 
-    # Build pipeline from profile
-    layer_cfg = profile.layer_config
-    pipeline_config = PipelineConfig(
-        reflex_config=ReflexLayerConfig(
-            enabled=layer_cfg.reflex_enabled,
-            timeout_us=layer_cfg.reflex_timeout_us,
-        ),
-        tactical_config=TacticalLayerConfig(
-            enabled=layer_cfg.tactical_enabled,
-        ),
-        strategic_config=StrategicLayerConfig(
-            enabled=layer_cfg.strategic_enabled,
-        ),
-    )
-
-    pipeline = DEMEPipeline(config=pipeline_config)
+    # The profile's pipeline: its EMs, its governance and the default reflex rules
+    # (profile_adapters.pipeline_from_profile). Before, the server built a pipeline with no
+    # EMs and no reflex rules, so every option scored the same and none was vetoed.
+    pipeline = pipeline_from_profile(profile)
 
     # Prepare facts
     facts_list: List[EthicalFacts] = []
@@ -711,6 +711,11 @@ def run_pipeline(
         ),
         "total_latency_ms": result.total_latency_ms,
         "rationale": result.rationale,
+        "judgements": {
+            oid: [_judgement_v2_to_dict(j) for j in js]
+            for oid, js in result.judgements.items()
+        },
+        "em_failures": result.em_failures,
     }
 
     if include_proof and result.proof:

@@ -132,6 +132,10 @@ class DecisionResult:
     """At rank 2 (options as EthicalFactsV3), per option, per module, each party's verdict, and
     "veto" for a party the module vetoed for (TacticalResult.party_judgements)."""
 
+    judgements: Dict[str, List[EthicalJudgementV2]] = field(default_factory=dict)
+    """Per option, every EM judgement the tactical layer made (TacticalResult.judgements), so a
+    caller can see each module's verdict, reasons and metadata, not only the aggregate."""
+
 
 class DEMEPipeline:
     """
@@ -533,6 +537,7 @@ class DEMEPipeline:
             stages=stage_trace,
             escalations=deontic_conflicts,
             party_verdicts=party_verdicts,
+            judgements={oid: list(r.judgements) for oid, r in tactical_results.items()},
         )
 
 
