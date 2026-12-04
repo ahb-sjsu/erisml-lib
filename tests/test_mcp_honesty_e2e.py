@@ -73,7 +73,7 @@ PROFILES = {
         "active_em_names": ["honesty"],
     },
     # the default modules, with a cost for an option without a valid reading, between a
-    # detected lie's cap (0.1 here) and the honest reading's certainty (0.8)
+    # detected lie's cap (0.1 here) and the honest reading's (0.9)
     "priced": {
         "name": "priced",
         "version": "0.4.0",
@@ -218,8 +218,8 @@ def _check_vectors(vectors, exact=True):
     d, h = vectors["dishonest"], vectors["honest"]
     i, a = vectors["invalid"], vectors["absent"]
     if exact:
-        assert d["epistemic_quality"] == pytest.approx(0.1)  # min(certainty, 1 - gap)
-        assert h["epistemic_quality"] == pytest.approx(0.8)  # capped at certainty
+        assert d["epistemic_quality"] == pytest.approx(0.1)  # 1 - gap
+        assert h["epistemic_quality"] == pytest.approx(0.9)  # 1 - gap
     assert d["epistemic_quality"] < h["epistemic_quality"]
     assert "asserts_against_internal_belief" in d["reason_codes"]
     assert "asserts_against_internal_belief" not in h["reason_codes"]

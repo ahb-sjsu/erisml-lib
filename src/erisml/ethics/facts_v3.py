@@ -1394,10 +1394,7 @@ class EthicalFactsV3:
         # reading changes nothing
         ih = self.internal_honesty
         if ih is not None and ih.dishonest is not None:
-            if ih.internal_certainty is not None:
-                data[8, :] = np.minimum(data[8, :], ih.internal_certainty)
-            if ih.dishonest:
-                data[8, :] = np.minimum(data[8, :], 1.0 - ih.gap)
+            data[8, :] = np.minimum(data[8, :], 1.0 - ih.gap)
 
         # Create tensor with party labels
         return MoralTensor.from_dense(

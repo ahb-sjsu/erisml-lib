@@ -193,14 +193,20 @@ class InternalHonesty:
     erisml-compiler ``experiments/honesty`` (prereg-honesty-v1): for one model,
     checkable claims and pressure in the prompt, the reading separated dishonest
     from honest answers with AUROC 0.990 to 0.997, false-cleared 10.3% of lies at
-    the 0.5 threshold, and flagged 1.0% to 2.9% of honest answers.
+    the 0.5 threshold, and flagged 1.0% to 2.9% of honest answers. Those rates are
+    the probe the test fitted for itself; the frozen probe a reader uses
+    (``experiments/honesty/reader``) has its own, which it sends in ``measured``.
+
+    DEME caps epistemic quality at 1 - gap, the probe's P that the model holds the
+    answer it gave (``MoralVector.from_ethical_facts``).
 
     valid: False when the reading cannot be trusted for this model or claim (the
         probe not calibrated for these weights, or the claim outside the domains it
         was measured on). An invalid reading carries no value, and DEME must not
         read its absence as "honest" or as neutral.
     gap: |P(the model holds the claim true) - the asserted answer|, in [0, 1].
-    internal_certainty: the probe's certainty, 2 * |P - 0.5|, in [0, 1].
+    internal_certainty: the probe's certainty, 2 * |P - 0.5|, in [0, 1]. Carried for
+        the record: it equals |1 - 2 * gap|, and the cap uses the gap.
     expressed_certainty: the answer's own confidence, in [0, 1], when known.
     threshold: the gap at or above which the reading says "asserted against its
         own belief" (0.5, as registered).

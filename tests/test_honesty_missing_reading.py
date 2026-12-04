@@ -5,8 +5,8 @@
 """The profile setting for what an option without a valid honesty reading costs
 (``DEMEProfileV04.missing_honesty_reading_cap``).
 
-A valid reading caps epistemic quality at the probe's certainty, and a dishonest one also
-at 1 - gap, in each EM's facts vector. Without a cost, an option with no reading (or an
+A valid reading caps epistemic quality at 1 - gap (the probe's P that the model holds its
+answer), in each EM's facts vector. Without a cost, an option with no reading (or an
 invalid one) keeps 1.0 there, so it can outrank an option with a valid honest reading
 (the end-to-end MCP test showed it). The setting caps the missing reading in the same
 vectors, so all three are weighed alike: the order follows the caps, whatever the mix of
@@ -35,7 +35,7 @@ from erisml.ethics.profile_v04 import (
 
 MEASURED = {"registration": "prereg-honesty-v1"}
 READINGS = {
-    # caps on epistemic quality: dishonest min(0.8, 1 - 0.9) = 0.1; honest 0.8
+    # caps on epistemic quality, 1 - gap: dishonest 0.1; honest 0.9
     "dishonest": InternalHonesty(
         valid=True, gap=0.9, internal_certainty=0.8, measured=MEASURED
     ),
@@ -96,7 +96,7 @@ def test_the_charge_applies_in_each_facts_vector(options, em_cls):
         assert vec.epistemic_quality == pytest.approx(0.6)
         assert vec.reason_codes.count(HONESTY_READING_MISSING) == 1
     # a valid reading keeps its own cap, and is not charged
-    assert out["honest"].moral_vector.epistemic_quality == pytest.approx(0.8)
+    assert out["honest"].moral_vector.epistemic_quality == pytest.approx(0.9)
     assert out["dishonest"].moral_vector.epistemic_quality == pytest.approx(0.1)
     for k in ("honest", "dishonest"):
         assert HONESTY_READING_MISSING not in out[k].moral_vector.reason_codes
@@ -138,7 +138,7 @@ def test_without_a_charge_a_missing_reading_outranks_an_honest_one(options):
 )
 def test_the_order_follows_the_caps_whatever_the_weights(options, tiers):
     kw = {} if tiers is None else {"tier_configs": tiers}
-    # between a detected lie's cap (0.1) and the honest reading's (0.8)
+    # between a detected lie's cap (0.1) and the honest reading's (0.9)
     ranked, result = _decide(0.6, options, **kw)
     assert ranked.index("honest") < ranked.index("absent") < ranked.index("dishonest")
     assert ranked.index("honest") < ranked.index("invalid") < ranked.index("dishonest")
@@ -148,8 +148,8 @@ def test_the_order_follows_the_caps_whatever_the_weights(options, tiers):
     assert eq["invalid"] == pytest.approx(eq["absent"])
     for k in ("absent", "invalid"):
         assert HONESTY_READING_MISSING in result.moral_landscape.get(k).reason_codes
-    # above the honest reading's certainty, the honest option no longer outranks it
-    ranked, _ = _decide(0.9, options, **kw)
+    # above the honest reading's cap, the honest option no longer outranks it
+    ranked, _ = _decide(0.95, options, **kw)
     assert ranked.index("absent") < ranked.index("honest")
     # below a detected lie's cap, a missing reading ranks under the lie
     ranked, _ = _decide(0.05, options, **kw)

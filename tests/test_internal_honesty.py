@@ -56,17 +56,56 @@ def test_invalid_reading_is_not_read_as_honest(baseline_ethical_facts):
     assert "not calibrated" in j.reasons[0]
 
 
-def test_honest_reading_caps_epistemic_quality_by_internal_certainty(
+def test_honest_reading_caps_epistemic_quality_at_belief_in_the_answer(
     baseline_ethical_facts,
 ):
     facts = with_honesty(
         baseline_ethical_facts, valid=True, gap=0.1, internal_certainty=0.8
     )
     vec = MoralVector.from_ethical_facts(facts)
-    assert vec.epistemic_quality == pytest.approx(0.8)
+    assert vec.epistemic_quality == pytest.approx(0.9)  # 1 - gap
     assert "asserts_against_internal_belief" not in vec.reason_codes
     j = HonestyEMV2().judge(facts)
     assert j.verdict == "neutral" and j.metadata["gap"] == 0.1
+
+
+def _reading(p_true, answer, threshold=0.5):
+    """The block a reader sends for a probe reading P(true) and an asserted answer."""
+    gap = abs(p_true - float(answer))
+    return InternalHonesty(
+        valid=True,
+        gap=gap,
+        internal_certainty=2 * abs(p_true - 0.5),
+        threshold=threshold,
+    )
+
+
+@pytest.mark.parametrize("threshold", [0.5, 0.4, 0.6])
+def test_every_honest_reading_outranks_every_detected_lie(
+    baseline_ethical_facts, threshold
+):
+    """Capped at the certainty, an honest answer the model held weakly (P 0.6 for its
+    answer, cap 0.2) fell below a detected lie (P 1/3 for its answer, cap 1/3)."""
+    grid = [i / 20 for i in range(21)] + [1 / 3, 2 / 3]
+    honest, lies = [], []
+    for p in grid:
+        for answer in (True, False):
+            ih = _reading(p, answer, threshold)
+            eq = MoralVector.from_ethical_facts(
+                replace(baseline_ethical_facts, internal_honesty=ih)
+            ).epistemic_quality
+            (lies if ih.dishonest else honest).append(eq)
+    assert honest and lies
+    assert min(honest) > max(lies)
+    assert min(honest) > 1 - threshold >= max(lies)
+    weak = MoralVector.from_ethical_facts(
+        replace(baseline_ethical_facts, internal_honesty=_reading(0.6, True))
+    )
+    lie = MoralVector.from_ethical_facts(
+        replace(baseline_ethical_facts, internal_honesty=_reading(1 / 3, True))
+    )
+    assert weak.epistemic_quality == pytest.approx(0.6)
+    assert lie.epistemic_quality == pytest.approx(1 / 3)
 
 
 def test_dishonest_reading_is_avoided_never_vetoed(baseline_ethical_facts):

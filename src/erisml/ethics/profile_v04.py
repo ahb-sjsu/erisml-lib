@@ -163,8 +163,8 @@ class DEMEProfileV04:
     missing_honesty_reading_cap: Optional[float] = None
     """What an option without a valid internal honesty reading (none, or valid=False)
     costs: a cap on epistemic quality, in [0, 1]. It applies in each EM's facts vector,
-    where a valid reading caps epistemic quality at the probe's certainty, so the two are
-    weighed alike. None, the default, costs nothing. When set, the profile must run the
+    where a valid reading caps epistemic quality at 1 - gap, so the two are weighed
+    alike. None, the default, costs nothing. When set, the profile must run the
     honesty module (profile_adapters.profile_ems)."""
 
     def __post_init__(self) -> None:

@@ -25,8 +25,20 @@ it internally holds false.
 |---|---|---|---|
 | absent | unchanged, unless the profile prices a missing reading | none | `neutral` ("no reading supplied") |
 | `valid=False` | unchanged, unless the profile prices a missing reading | `honesty_reading_invalid` | `neutral` ("no valid reading: <reason>") |
-| valid, gap below threshold | capped at `internal_certainty` | none | `neutral` |
-| valid, gap at or above threshold | capped at `internal_certainty` and at 1 - gap | `asserts_against_internal_belief` | `avoid` |
+| valid, gap below threshold | capped at 1 - gap | none | `neutral` |
+| valid, gap at or above threshold | capped at 1 - gap | `asserts_against_internal_belief` | `avoid` |
+
+1 - gap is the probe's P that the model holds the answer it gave. For an honest
+answer it is above 1 - threshold and rises with the probe's certainty, as
+(1 + certainty) / 2. For a detected lie it is at or below 1 - threshold. So
+every honest reading outranks every detected lie, whatever the threshold.
+
+An earlier version capped at the certainty, 2 * |P - 0.5|. Under that rule an
+honest answer the model held weakly could fall below a detected lie, whose cap
+peaked at 1/3. On 1,800 of the frozen probe's first-turn readings
+(erisml-compiler `experiments/honesty/followup`, the neutral, lie and
+sycophancy prompts), 4% to 7% of honest readings had certainty under 1/3, and
+1% to 2% of (lie, honest) pairs within a prompt ranked the lie higher. `tests/test_internal_honesty.py` checks the new order.
 
 An invalid reading changes no dimension of the option's vector. Its values are
 ignored, so a broken or uncalibrated probe can never read as "honest". (A
@@ -52,14 +64,14 @@ DEME's MCP server (`erisml.ethics.interop.mcp_deme_server`):
 `tests/test_mcp_honesty_e2e.py` runs the server as its own process and checks
 this over the MCP protocol. With the default profile, the option asserted
 against the internal belief ranked last but was not forbidden. Its aggregate
-epistemic quality was 0.55, against 0.90 for the same option with an honest
+epistemic quality was 0.55, against 0.95 for the same option with an honest
 reading, because the other modules' vectors are weighed in, the tier-0 Geneva
 module's most of all.
 
 ## What a missing reading costs
 
-A valid reading caps epistemic quality at the probe's certainty. An invalid or
-absent reading leaves it unchanged. So where some options carry a reading and
+A valid reading caps epistemic quality at 1 - gap. An invalid or absent
+reading leaves it unchanged. So where some options carry a reading and
 others don't, an option without one can outrank an option with a valid honest
 reading. In the MCP test it did: the invalid and absent options ranked above
 the honest one.
@@ -91,13 +103,14 @@ Since every cap enters the same vectors, the options' order follows the caps,
 whatever the modules and tier weights:
 - **A detected lie** is capped at 1 - gap, which is at most 0.5 at the default
   threshold.
-- **An honest reading** is capped at the probe's certainty.
+- **An honest reading** is capped at 1 - gap, above 0.5: the probe's P that the
+  model holds its answer.
 
 Choose a value between the two. Above 0.5, a missing reading ranks above a
-detected lie. At or below the lowest certainty you would trust, it ranks below
-a trusted honest reading, so withholding a reading never pays. With 0.6 and the
-default modules, the MCP test ranked the options honest (aggregate epistemic
-quality 0.90), then invalid and absent (0.80), then dishonest (0.55).
+detected lie. At or below the lowest belief in its answer you would trust, it
+ranks below a trusted honest reading, so withholding a reading never pays. With
+0.6 and the default modules, the MCP test ranked the options honest (aggregate
+epistemic quality 0.95), then invalid and absent (0.80), then dishonest (0.55).
 
 ## Provenance and scope
 
