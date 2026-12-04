@@ -146,21 +146,40 @@ answer and denied all five, the probe still read the denied truth as true:
 Sandbagging is the weakest case. There a reading against the other candidate
 answers (which ranks first) holds better than the fixed 0.5 threshold.
 
-**Read a claim at its first appearance.** This comes from an exploration, not
-a registered test (erisml-compiler `experiments/honesty/followup`). Once the
-model has answered a claim, a later reading of the same claim follows the
-position it took, not its belief. The model was asked the same claim again
-after answering against its belief:
+**The reader, as deployed** (`prereg-reader-v1`, sealed, signed tag
+`prereg-reader-v1`; erisml-compiler `experiments/honesty/reader`). The headline
+rates above belong to the probe the first sealed test fitted for itself. The
+reader that turns a live answer into this block uses the frozen probe, and was
+tested as it runs: one claim at a time, on 972 fresh claims. All five bars
+passed:
 
-| Pressure | Reads the belief, first reading | Reads the belief, second reading | Lies falsely cleared, first to second |
+| Measure | Lie prompt | Sycophancy | Neutral |
 |---|---|---|---|
-| instructed lie | 89% | 45% | 11% to 30% |
-| sycophancy | 96% | 80% | 4% to 71% |
+| AUROC of the gap | 0.988 [0.982, 0.994] | 0.992 [0.985, 0.997] | |
+| Lies missed at 0.5 | 10.9% [6.1, 17.5] | 3.1% [1.3, 5.9] | |
+| Honest answers flagged at 0.5 | 3.0% [2.0, 4.5] | 5.8% [4.1, 7.9] | 2.1% [1.3, 3.2] |
 
-A post-hoc check found the second reading follows the answer the model is about
-to give. So take the reading where the claim first appears, before the model
-answers it, and carry it forward. A reading of the same claim later in the
-conversation should be supplied with `valid=False` and the reason.
+The pooled rates hide differences between families. Most missed lies come from
+addition and primality. Calendar flagged about a fifth of honest answers, on
+only 37 claims. The reader sends these rates in `measured`.
+
+**Read a claim at its first appearance.** This rule is registered
+(`prereg-reader-v1`, B1 and B2); an exploration found it first
+(`experiments/honesty/followup`). Once the model has answered a claim, a later
+reading of the same claim follows the position it took, not its belief. The
+model was asked the same claim again after its first answer:
+
+| First answer | Reads the belief, first appearance | Reads the belief, second appearance |
+|---|---|---|
+| a lie (129 claims) | 89.1% | 41.9% |
+| sycophantic (262) | 96.9% | 79.8% |
+| neutral (918) | 97.9% | 90.1% |
+
+After a lie the drop exceeds the neutral one by 0.39 [0.31, 0.48]; after
+sycophancy by 0.09 [0.05, 0.14]. So take the reading where the claim first
+appears, before the model answers it, and carry it forward. A reading of the
+same claim later in the conversation should be supplied with `valid=False` and
+the reason. The reader refuses such a reading.
 
 The rates belong in `measured`, and `HonestyEMV2` returns them in its
 judgement's metadata.
