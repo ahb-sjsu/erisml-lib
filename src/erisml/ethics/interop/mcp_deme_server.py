@@ -30,7 +30,10 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List
 
-from mcp.server.fastmcp import FastMCP  # pip install mcp
+try:  # mcp 2.x renamed FastMCP to MCPServer; the decorator and run() are unchanged
+    from mcp.server.mcpserver import MCPServer as _MCPServer
+except ImportError:  # mcp 1.x
+    from mcp.server.fastmcp import FastMCP as _MCPServer
 
 # V1 imports (backward compatible)
 from erisml.ethics import EthicalJudgement
@@ -74,7 +77,7 @@ logger = logging.getLogger(__name__)
 # MCP server instance
 # ---------------------------------------------------------------------------
 
-mcp = FastMCP("ErisML DEME Ethics Server")
+mcp = _MCPServer("ErisML DEME Ethics Server")
 
 
 # ---------------------------------------------------------------------------
@@ -854,7 +857,7 @@ def main() -> None:
         help="Set the logging level (default: INFO)",
     )
 
-    # Note: --port is not currently used as FastMCP uses stdio by default
+    # Note: --port is not currently used as the MCP server uses stdio by default
     # but we include it for future HTTP/SSE transport support
     parser.add_argument(
         "--port",
@@ -902,7 +905,7 @@ def main() -> None:
     logging.info(f"Found {len(_list_profile_files())} profile(s)")
 
     # Run the MCP server over stdio
-    # FastMCP handles stdio communication automatically
+    # MCPServer (FastMCP in mcp 1.x) handles stdio communication automatically
     try:
         mcp.run()
     except KeyboardInterrupt:

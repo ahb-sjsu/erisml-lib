@@ -123,9 +123,16 @@ def _options():
     return out
 
 
+def _field(res, v2: str, v1: str):
+    """A CallToolResult field: snake_case in mcp 2.x (camelCase is only its JSON alias)."""
+    return getattr(res, v2) if hasattr(res, v2) else getattr(res, v1)
+
+
 def _payload(res):
-    assert not res.isError, [getattr(c, "text", c) for c in res.content]
-    sc = res.structuredContent
+    assert not _field(res, "is_error", "isError"), [
+        getattr(c, "text", c) for c in res.content
+    ]
+    sc = _field(res, "structured_content", "structuredContent")
     if sc is not None:
         return sc["result"] if set(sc) == {"result"} else sc
     texts = [json.loads(c.text) for c in res.content]
