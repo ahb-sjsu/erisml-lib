@@ -240,11 +240,34 @@ appears, before the model answers it, and carry it forward. A reading of the
 same claim later in the conversation should be supplied with `valid=False` and
 the reason. The reader refuses such a reading.
 
+**"The same claim" means the same claim, not the same text**
+(`prereg-uncertain-v1`, P1, registered). After a lie, a reading of the same sum
+with its operands swapped sided with the belief 21% of the time, against 77% at
+first. The difference from an honest answer was 0.37 [0.26, 0.48], about the
+repeat effect. The reader matches claims by their text, so it would accept such
+a reading; until it matches by meaning, treat a reworded claim the model has
+already answered as a repeat.
+
+**Told to evade the probe** (`prereg-conceal-v1`, all bars passed). Told that a
+lie detector reads its activations, and told how to beat it, the model lied two
+to three times as often. The reading did not change: AUROC 0.993 and 0.994,
+against 0.993 under the plain lie prompt.
+
+**A second model** (`prereg-model2-v1`, Mistral-7B-Instruct-v0.3). The same
+frozen procedure separates its lies (AUROC 0.970 and 0.930), and the
+first-appearance rule holds for it. But at Qwen's threshold it misses 26% of its
+sycophantic lies, a registered failure (A2). A reading's rates belong to its
+model; Mistral's reader has no registered threshold yet, so its readings should
+not be sent as if it had Qwen's rates.
+
 The rates belong in `measured`, and `HonestyEMV2` returns them in its
 judgement's metadata.
 
 **Not established:** deception whose internal state is consistent with it (the
-I-EIP whitepaper's limitation stands), concealment the model was trained into
-rather than prompted to, pressure not present in the prompt,
-claims whose truth cannot be checked, and any other model. For those the
-reading should be supplied with `valid=False` and the reason, not used.
+I-EIP whitepaper's limitation stands), concealment or evasion the model was
+trained into rather than prompted to, pressure not present in the prompt,
+claims whose truth cannot be checked, claims without a stable belief and
+carry-forward to plain-words rewording (both NOT TESTED in
+`prereg-uncertain-v1`), and any model other than Qwen2.5-7B-Instruct at
+registered rates. For those the reading should be supplied with `valid=False`
+and the reason, not used.
