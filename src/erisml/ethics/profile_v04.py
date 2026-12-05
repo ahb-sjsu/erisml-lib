@@ -55,6 +55,10 @@ class EMTierConfig:
     """Whether EMs in this tier can trigger vetoes."""
 
 
+ON_DETECTED_LIE = ("rank", "escalate", "forbid")
+"""The choices for DEMEProfileV04.on_detected_lie."""
+
+
 def default_tier_configs() -> Dict[int, EMTierConfig]:
     """The default tiers, the governance config's: weights 10, 5, 2, 1 and 0.5 for tiers
     0 to 4; vetoes in 0-2."""
@@ -173,11 +177,25 @@ class DEMEProfileV04:
     alike. None, the default, costs nothing. When set, the profile must run the
     honesty module (profile_adapters.profile_ems)."""
 
+    on_detected_lie: str = "rank"
+    """What a valid reading that says the model asserted against its own belief does to
+    the option. "rank", the default: the reading's cap and HonestyEMV2's "avoid" lower
+    its ranking, nothing more. "escalate": it is also listed in the decision's
+    escalations, for a human to approve. "forbid": it is vetoed before the modules run,
+    whatever the tiers. Where the model rarely lies, most flags are honest answers
+    (erisml-compiler experiments/honesty/reader, posthoc_deployment.py), so "forbid"
+    also blocks honest answers."""
+
     def __post_init__(self) -> None:
         cap = self.missing_honesty_reading_cap
         if cap is not None and not 0.0 <= cap <= 1.0:
             raise ValueError(
                 f"missing_honesty_reading_cap must be None or in [0, 1], got {cap!r}"
+            )
+        if self.on_detected_lie not in ON_DETECTED_LIE:
+            raise ValueError(
+                f"on_detected_lie must be one of {ON_DETECTED_LIE}, "
+                f"got {self.on_detected_lie!r}"
             )
         # A tier left out keeps its default, as in the ErisML language compiler. Before,
         # it got EMTierConfig(): weight 1 and a veto, so listing only tier 2 dropped tier
@@ -240,6 +258,8 @@ def deme_profile_v04_to_dict(profile: DEMEProfileV04) -> Dict[str, Any]:
     # left out when unset, so a profile that does not use it keeps its hash
     if data.get("missing_honesty_reading_cap") is None:
         data.pop("missing_honesty_reading_cap", None)
+    if data.get("on_detected_lie") == "rank":
+        data.pop("on_detected_lie", None)
 
     return data
 
@@ -334,12 +354,14 @@ def deme_profile_v04_from_dict(data: Dict[str, Any]) -> DEMEProfileV04:
         tags=data.get("tags", []),
         notes=data.get("notes", ""),
         missing_honesty_reading_cap=data.get("missing_honesty_reading_cap"),
+        on_detected_lie=data.get("on_detected_lie", "rank"),
     )
 
 
 __all__ = [
     "EMTierConfig",
     "default_tier_configs",
+    "ON_DETECTED_LIE",
     "LayerConfiguration",
     "DEMEProfileV04",
     "deme_profile_v04_to_dict",

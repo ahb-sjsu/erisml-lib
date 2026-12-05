@@ -281,6 +281,7 @@ def pipeline_from_profile(profile: DEMEProfileV04) -> DEMEPipeline:
         profile_name=profile.name,
         profile_hash=profile_hash(profile),
         governance=governance,
+        on_detected_lie=profile.on_detected_lie,
     )
     return DEMEPipeline(ems=profile_ems(profile), config=pipeline_config)
 

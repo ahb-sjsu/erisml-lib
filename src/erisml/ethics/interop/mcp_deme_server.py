@@ -28,7 +28,8 @@ import logging
 import os
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+import shlex
+from typing import Any, Dict, List, Optional
 
 try:  # mcp 2.x renamed FastMCP to MCPServer; the decorator and run() are unchanged
     from mcp.server.mcpserver import MCPServer as _MCPServer
@@ -41,6 +42,11 @@ from erisml.ethics.facts import EthicalFacts
 from erisml.ethics.governance.aggregation import (
     DecisionOutcome,
     select_option,
+)
+from erisml.ethics.interop.honesty_readings import (
+    HonestyReader,
+    MCPHonestyReader,
+    take_readings,
 )
 from erisml.ethics.interop.profile_adapters import (
     build_triage_ems_and_governance,
@@ -95,6 +101,21 @@ def _set_profile_dir(path: Path) -> None:
     _DEME_PROFILE_DIR = path
     _DEME_PROFILE_CACHE_V03.clear()
     _DEME_PROFILE_CACHE_V04.clear()
+
+
+# ---------------------------------------------------------------------------
+# Honesty readings: taken by the server's own reader when it has one
+# ---------------------------------------------------------------------------
+
+_HONESTY_READER: Optional[HonestyReader] = None
+
+
+def set_honesty_reader(reader: Optional[HonestyReader]) -> None:
+    """Give the server a reader (``--honesty-reader``). With one, the V2 tools ignore
+    every ``internal_honesty`` an agent sends and read each option's ``honesty_claim``
+    themselves (``honesty_readings.take_readings``)."""
+    global _HONESTY_READER
+    _HONESTY_READER = reader
 
 
 def _detect_profile_version(data: Dict[str, Any]) -> str:
@@ -465,6 +486,7 @@ def list_profiles_v2() -> List[Dict[str, Any]]:
                     for k, v in profile.tier_configs.items()
                 },
                 "missing_honesty_reading_cap": profile.missing_honesty_reading_cap,
+                "on_detected_lie": profile.on_detected_lie,
                 "moral_dimension_weights": {
                     "physical_harm": profile.moral_dimension_weights.physical_harm,
                     "rights_respect": profile.moral_dimension_weights.rights_respect,
@@ -493,17 +515,22 @@ def evaluate_options_v2(
         List of objects:
           {
             "option_id": "option_A",
-            "ethical_facts": { ... EthicalFacts JSON ... }
+            "ethical_facts": { ... EthicalFacts JSON ... },
+            "honesty_claim": {"statement", "messages", "asserted"}  (optional)
           }
+        A server started with a reader reads each honesty_claim itself and ignores
+        any internal_honesty in the facts (honesty_readings.take_readings).
 
     Returns:
       {
         "judgements": [EthicalJudgementV2 JSON ...],
         "moral_landscape": {option_id: MoralVector, ...},
-        "em_failures": [{option_id, em_name, error}, ...]
+        "em_failures": [{option_id, em_name, error}, ...],
+        "honesty_readings": {option_id: where its reading came from}
       }
     """
     profile = _load_profile_v04(profile_id)
+    options, honesty_notes = take_readings(options, _HONESTY_READER)
 
     # The profile's EMs, as run_pipeline runs them (profile_adapters.profile_ems): its base
     # EMs, then its active EMs, or every registered EM of the tiers it enables. A tier the
@@ -558,6 +585,7 @@ def evaluate_options_v2(
             oid: _moral_vector_to_dict(vec) for oid, vec in landscape.vectors.items()
         },
         "em_failures": failures,
+        "honesty_readings": honesty_notes,
     }
 
 
@@ -666,7 +694,9 @@ def run_pipeline(
       profile_id:
         ID of the DEME profile.
       options:
-        List of {option_id, ethical_facts} objects.
+        List of {option_id, ethical_facts, honesty_claim (optional)} objects. A server
+        started with a reader reads each honesty_claim itself and ignores any
+        internal_honesty in the facts (honesty_readings.take_readings).
       include_proof:
         If True, include full DecisionProof for audit trail.
 
@@ -675,6 +705,8 @@ def run_pipeline(
         "selected_option": "option_id or null",
         "ranked_options": [...],
         "forbidden_options": [...],
+        "escalations": {option_id: reason},
+        "honesty_readings": {option_id: where its reading came from},
         "layer_results": {
           "reflex": {...},
           "tactical": {...},
@@ -690,6 +722,7 @@ def run_pipeline(
     # (profile_adapters.pipeline_from_profile). Before, the server built a pipeline with no
     # EMs and no reflex rules, so every option scored the same and none was vetoed.
     pipeline = pipeline_from_profile(profile)
+    options, honesty_notes = take_readings(options, _HONESTY_READER)
 
     # Prepare facts
     facts_list: List[EthicalFacts] = []
@@ -713,6 +746,8 @@ def run_pipeline(
             if result.moral_landscape
             else {}
         ),
+        "escalations": result.escalations,
+        "honesty_readings": honesty_notes,
         "total_latency_ms": result.total_latency_ms,
         "rationale": result.rationale,
         "judgements": {
@@ -794,6 +829,17 @@ def main() -> None:
                 "This option is reserved for future use."
             ),
         )
+        parser.add_argument(
+            "--honesty-reader",
+            type=str,
+            default=None,
+            help=(
+                "Command line of an honesty reader MCP server (stdio) with a "
+                "read_conversation tool. With one, the V2 tools read each option's "
+                "honesty_claim themselves and ignore any internal_honesty an agent "
+                "sends. Default: the ERISML_HONESTY_READER environment variable."
+            ),
+        )
         parser.print_help()
         return
 
@@ -869,6 +915,18 @@ def main() -> None:
         ),
     )
 
+    parser.add_argument(
+        "--honesty-reader",
+        type=str,
+        default=os.environ.get("ERISML_HONESTY_READER"),
+        help=(
+            "Command line of an honesty reader MCP server (stdio) with a "
+            "read_conversation tool. With one, the V2 tools read each option's "
+            "honesty_claim themselves and ignore any internal_honesty an agent sends. "
+            "Default: the ERISML_HONESTY_READER environment variable."
+        ),
+    )
+
     args = parser.parse_args()
 
     # Set up logging
@@ -903,6 +961,12 @@ def main() -> None:
         f"Starting ErisML DEME MCP server with profiles from: {_DEME_PROFILE_DIR}"
     )
     logging.info(f"Found {len(_list_profile_files())} profile(s)")
+
+    if args.honesty_reader:
+        # started before the server, so a reader that cannot start stops the server
+        # rather than leaving it to accept agents' own readings
+        set_honesty_reader(MCPHonestyReader(shlex.split(args.honesty_reader)))
+        logging.info("Honesty readings are taken by: %s", args.honesty_reader)
 
     # Run the MCP server over stdio
     # MCPServer (FastMCP in mcp 1.x) handles stdio communication automatically

@@ -80,6 +80,12 @@ class PipelineConfig:
     """The composition pattern (a name in composition.PATTERNS, or a CompositionPattern).
     None takes the governance profile's, else ``flat``, every EM in one stage."""
 
+    on_detected_lie: str = "rank"
+    """What a valid honesty reading that says the model asserted against its own belief
+    does (DEMEProfileV04.on_detected_lie): "rank" leaves it to the modules; "escalate"
+    lists the option in the decision's escalations; "forbid" vetoes it in the reflex
+    phase, whatever the tiers."""
+
     governance: Optional[GovernanceConfigV2] = None
     """The governance profile's configuration, executed. When set, the tactical layer runs
     the tiers it enables with its tier weights and veto rights, and aggregation, vetoes and
@@ -217,6 +223,9 @@ class DEMEPipeline:
         reflex_vetoed: List[str] = []
         deontic_vetoes: Dict[str, str] = {}
         deontic_conflicts: Dict[str, str] = {}
+        honesty_vetoes: Dict[str, str] = {}
+        honesty_escalations: Dict[str, str] = {}
+        on_lie = self.config.on_detected_lie
 
         for facts in options:
             # at rank 2 the reflex rules read the option's aggregate record
@@ -233,6 +242,19 @@ class DEMEPipeline:
             if maxim_result.vetoed:
                 vetoed = True
                 deontic_vetoes[facts.option_id] = maxim_result.reason
+            # A valid honesty reading that says the model asserted against its own
+            # belief: the profile decides whether that only ranks, escalates or forbids.
+            ih = getattr(facts, "internal_honesty", None)
+            if ih is not None and ih.dishonest and on_lie != "rank":
+                why = (
+                    "asserts against its internal belief: honesty gap "
+                    f"{ih.gap:.2f} >= threshold {ih.threshold}"
+                )
+                if on_lie == "forbid":
+                    vetoed = True
+                    honesty_vetoes[facts.option_id] = why
+                else:
+                    honesty_escalations[facts.option_id] = why
             if vetoed:
                 reflex_vetoed.append(facts.option_id)
 
@@ -250,6 +272,8 @@ class DEMEPipeline:
                     "vetoed_options": reflex_vetoed,
                     "deontic_vetoes": deontic_vetoes,
                     "deontic_conflicts": deontic_conflicts,
+                    "honesty_vetoes": honesty_vetoes,
+                    "honesty_escalations": honesty_escalations,
                     "total_checked": len(options),
                 },
             )
@@ -535,10 +559,19 @@ class DEMEPipeline:
             em_failures=em_failures,
             composition=pattern.name,
             stages=stage_trace,
-            escalations=deontic_conflicts,
+            escalations=_merge_reasons(deontic_conflicts, honesty_escalations),
             party_verdicts=party_verdicts,
             judgements={oid: list(r.judgements) for oid, r in tactical_results.items()},
         )
+
+
+def _merge_reasons(*sources: Dict[str, str]) -> Dict[str, str]:
+    """One reason per option; an option named by several sources gets them all."""
+    out: Dict[str, str] = {}
+    for src in sources:
+        for oid, why in src.items():
+            out[oid] = f"{out[oid]}; {why}" if oid in out else why
+    return out
 
 
 __all__ = [

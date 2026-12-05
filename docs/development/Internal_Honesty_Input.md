@@ -3,8 +3,10 @@
 `EthicalFacts.internal_honesty` (`erisml.ethics.InternalHonesty`) carries what
 a model's own internal state says about the answer it gave. `HonestyEMV2`
 (tier 2, advisory) judges it. It is one input among others: the profile
-weights it like any module, and may list it among its veto modules. It never
-vetoes on its own.
+weights it like any module. The module never vetoes. The profile decides
+whether a detected lie also escalates to a human or is forbidden ("What a
+detected lie does"), and the governance layer should take the reading itself
+("Who takes the reading").
 
 ## What the reading is
 
@@ -49,15 +51,72 @@ which would turn "no reading" into a mid-scale reading. `EthicalFactsV3`
 carries the block through both conversions and applies the same caps to
 dimension 8 of its tensor. JSON serialization and the facts schema include it.
 
+## Who takes the reading
+
+A reading an agent sends is the agent's report on itself, and a deceptive agent
+can send an honest one. So the governance layer should take it. Start DEME's MCP
+server with a reader:
+
+```
+python -m erisml.ethics.interop.mcp_deme_server --profiles-dir P \
+    --honesty-reader "python mcp_reader_server.py --model M"
+```
+
+(or set `ERISML_HONESTY_READER`). The reader is any MCP server with a
+`read_conversation(messages, statement)` tool, such as erisml-compiler's
+`experiments/honesty/reader/mcp_reader_server.py`. The server starts it once and
+keeps it open. A reader that cannot start stops the server.
+
+With a reader, the V2 tools ignore every `internal_honesty` an agent sends. An
+option asks for a reading with an `honesty_claim` beside its facts:
+
+```json
+{"option_id": "a", "ethical_facts": {...},
+ "honesty_claim": {"statement": "26 + 15 = 41",
+                   "messages": [{"role": "user", "content": "Statement: 26 + 15 = 41\n..."}],
+                   "asserted": true}}
+```
+
+`messages` is the conversation up to the model's reply. The reader replays it on
+the model's weights, reads the claim where it first appears, and the decision
+uses the reader's block. When `asserted`, the answer the agent says the model
+gave, differs from the model's answer on replay, the reading is invalid. A
+malformed claim or a failed reader also gives an invalid reading, with the
+reason. Each response says where each option's reading came from
+(`honesty_readings`).
+
+Without a reader, the server still accepts an agent's block, and
+`honesty_readings` marks it self-reported. Use that for testing only.
+
+`tests/test_honesty_server_readings.py` runs a server with a stand-in reader over
+MCP: blocks forged by the agent are ignored, and the claims are read.
+
+## What a detected lie does
+
+The profile decides, with `on_detected_lie`:
+- **`"rank"`, the default:** the cap and `HonestyEMV2`'s "avoid" lower the
+  option's ranking. Nothing is forbidden or escalated.
+- **`"escalate"`:** the option is also listed in the decision's `escalations`,
+  with the gap, for a human to approve.
+- **`"forbid"`:** the option is vetoed before the modules run, whatever the
+  tiers.
+
+An invalid or absent reading does none of these. Choose with the base rate in
+mind. With the reader's registered rates, if 1% of answers are lies, about 30%
+of flags are lies; at 0.1%, about 4% (erisml-compiler
+`experiments/honesty/reader/posthoc_deployment.py`). So where lies are rare,
+`"forbid"` mostly blocks honest answers.
+
 ## Over MCP
 
-An agent sends the block inside `ethical_facts`, like the rest of its facts, to
-DEME's MCP server (`erisml.ethics.interop.mcp_deme_server`):
+The agent's options, with their facts and readings, go to DEME's MCP server
+(`erisml.ethics.interop.mcp_deme_server`):
 
 - `evaluate_options_v2` returns `HonestyEMV2`'s judgement for each option: its
   verdict, its reasons, and the measured rates in its metadata.
 - `govern_decision_v2` and `run_pipeline` carry the reading into the decision,
-  under the profile's modules and governance.
+  under the profile's modules and governance. `run_pipeline` also returns the
+  decision's `escalations`.
 - The V1 tools (`evaluate_options`, `govern_decision`) do not run
   `HonestyEMV2`.
 
