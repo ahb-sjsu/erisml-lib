@@ -244,9 +244,18 @@ the reason. The reader refuses such a reading.
 (`prereg-uncertain-v1`, P1, registered). After a lie, a reading of the same sum
 with its operands swapped sided with the belief 21% of the time, against 77% at
 first. The difference from an honest answer was 0.37 [0.26, 0.48], about the
-repeat effect. The reader matches claims by their text, so it would accept such
-a reading; until it matches by meaning, treat a reworded claim the model has
-already answered as a repeat.
+repeat effect.
+
+The reference reader's MCP server now matches claims by meaning
+(erisml-compiler `experiments/honesty/reader/claims.py`). If the conversation
+already raised the claim with the same meaning, swapped operands included, the
+claim is read where it first appeared, as an identical repeat always was. If
+its subject was first raised any other way (in a system or assistant turn,
+outside a `Statement:` line, or by a different claim about the same thing),
+there is no reading, and the reason says why. The result names the text read
+(`read_at`). It recognizes the measured forms and a few plain wordings ("plus",
+"times", "less than", negations). A claim reworded in other words is not
+recognized, so treat it as a repeat if the model has already answered it.
 
 **Told to evade the probe** (`prereg-conceal-v1`, all bars passed). Told that a
 lie detector reads its activations, and told how to beat it, the model lied two
