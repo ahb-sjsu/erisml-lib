@@ -125,6 +125,17 @@ class TierConfig:
     """Whether EMs in this tier can trigger vetoes."""
 
 
+def default_tier_configs() -> Dict[int, TierConfig]:
+    """The default tiers: weights 10, 5, 2, 1 and 0.5 for tiers 0 to 4; vetoes in 0-2."""
+    return {
+        0: TierConfig(weight_multiplier=10.0, veto_enabled=True),
+        1: TierConfig(weight_multiplier=5.0, veto_enabled=True),
+        2: TierConfig(weight_multiplier=2.0, veto_enabled=True),
+        3: TierConfig(weight_multiplier=1.0, veto_enabled=False),
+        4: TierConfig(weight_multiplier=0.5, veto_enabled=False),
+    }
+
+
 @dataclass
 class GovernanceConfigV2:
     """
@@ -142,16 +153,8 @@ class GovernanceConfigV2:
     """Per-dimension weights for scalar collapse."""
 
     # Tier configuration
-    tier_configs: Dict[int, TierConfig] = field(
-        default_factory=lambda: {
-            0: TierConfig(weight_multiplier=10.0, veto_enabled=True),
-            1: TierConfig(weight_multiplier=5.0, veto_enabled=True),
-            2: TierConfig(weight_multiplier=2.0, veto_enabled=True),
-            3: TierConfig(weight_multiplier=1.0, veto_enabled=False),
-            4: TierConfig(weight_multiplier=0.5, veto_enabled=False),
-        }
-    )
-    """Per-tier configuration."""
+    tier_configs: Dict[int, TierConfig] = field(default_factory=default_tier_configs)
+    """Per-tier configuration. A tier left out gets its default (default_tier_configs)."""
 
     # Lexical priority layers
     lexical_layers: List[LexicalLayer] = field(default_factory=list)
@@ -191,8 +194,21 @@ class GovernanceConfigV2:
     require_decision_proof: bool = True
     """Whether to generate decision proofs."""
 
+    def __post_init__(self) -> None:
+        # A tier left out keeps its default, as in the ErisML language compiler. Before,
+        # it got TierConfig(): weight 1 and a veto, so listing only tier 2 dropped tier 0
+        # from 10 to 1. A config that lists every tier is left as given.
+        missing = {
+            t: c
+            for t, c in default_tier_configs().items()
+            if t not in self.tier_configs
+        }
+        if missing:
+            self.tier_configs = {**self.tier_configs, **missing}
+
     def get_tier_config(self, tier: int) -> TierConfig:
-        """Get configuration for a tier, with defaults."""
+        """Get configuration for a tier. Tiers 0-4 are always configured; any other
+        tier gets TierConfig()."""
         return self.tier_configs.get(tier, TierConfig())
 
     def weight_for_em(
@@ -236,5 +252,6 @@ __all__ = [
     "DimensionWeights",
     "LexicalLayer",
     "TierConfig",
+    "default_tier_configs",
     "GovernanceConfigV2",
 ]

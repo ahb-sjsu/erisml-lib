@@ -1,10 +1,14 @@
-"""Tier configuration in DEME 2.0 profiles read from JSON.
+"""Tier configuration in DEME 2.0 profiles.
 
 A profile read from a dict without ``tier_configs`` used to get ``{}``: every tier weighed
 1 and every tier could veto, unlike the same profile built in Python (10/5/2/1/0.5, vetoes
 in tiers 0-2). And the example profile ``scripts/em_profile_v04.json``, like the dialogue
 script that writes such profiles, used the key ``weight`` where ``EMTierConfig`` takes
 ``weight_multiplier``, so neither could be loaded or run.
+
+A profile that listed only some tiers, in Python or JSON, gave each tier it left out
+weight 1 and a veto, so listing only tier 2 dropped tier 0 from 10 to 1. The ErisML
+language compiler kept the defaults for the rest. Now every path does.
 """
 
 from __future__ import annotations
@@ -18,10 +22,12 @@ from pathlib import Path
 
 import pytest
 
+from erisml.ethics.governance.config_v2 import GovernanceConfigV2, TierConfig
 from erisml.ethics.interop.profile_adapters import profile_hash
 from erisml.ethics.profile_v04 import (
     DEMEProfileV04,
     EMTierConfig,
+    default_tier_configs,
     deme_profile_v04_from_dict,
     deme_profile_v04_to_dict,
 )
@@ -54,16 +60,70 @@ def test_a_profile_without_tier_configs_gets_the_default_tiers(data):
     assert profile_hash(loaded) == profile_hash(_python_profile())
 
 
-def test_tier_configs_given_are_kept_as_given():
+def test_tiers_given_are_kept_and_the_rest_get_their_defaults():
     tiers = {"2": {"enabled": False}, "3": {"weight_multiplier": 4.0}}
     loaded = deme_profile_v04_from_dict({"name": "p", "tier_configs": tiers})
+    defaults = default_tier_configs()
     assert loaded.tier_configs == {
+        **defaults,
         2: EMTierConfig(enabled=False),
         3: EMTierConfig(weight_multiplier=4.0),
     }
-    assert (
-        deme_profile_v04_from_dict({"name": "p", "tier_configs": {}}).tier_configs == {}
+    empty = deme_profile_v04_from_dict({"name": "p", "tier_configs": {}})
+    assert empty.tier_configs == defaults
+
+
+def test_listing_one_tier_leaves_the_others_as_they_were():
+    """Making tier 2 advisory must not change tier 0's weight or tier 3's veto, in the
+    profile, in its governance config, or in a governance config built directly."""
+    advisory = {2: EMTierConfig(weight_multiplier=2.0, veto_enabled=False)}
+    profile = _python_profile(tier_configs=advisory)
+    expected = {**default_tier_configs(), **advisory}
+    assert profile.tier_configs == expected
+    assert profile.get_tier_config(0).weight_multiplier == 10.0
+    assert profile.get_tier_config(3).veto_enabled is False
+    gov = profile.to_governance_config()
+    direct = GovernanceConfigV2(
+        tier_configs={2: TierConfig(weight_multiplier=2.0, veto_enabled=False)}
     )
+    for config in (gov, direct):
+        assert {
+            t: (c.weight_multiplier, c.veto_enabled)
+            for t, c in config.tier_configs.items()
+        } == {t: (c.weight_multiplier, c.veto_enabled) for t, c in expected.items()}
+    # the caller's dict is not changed
+    assert list(advisory) == [2]
+
+
+def test_a_profile_that_lists_every_tier_is_left_as_given():
+    tiers = {t: EMTierConfig(weight_multiplier=1.0 + t) for t in (4, 3, 2, 1, 0)}
+    profile = _python_profile(tier_configs=tiers)
+    assert profile.tier_configs is tiers
+
+
+def test_the_language_compiler_and_python_agree_on_unlisted_tiers():
+    from erisml.language import ethics_profile, parse_erisml
+
+    src = (
+        "environment Home {\n"
+        "  objects: Room;\n"
+        "  state:\n"
+        "    occupied: bool;\n"
+        "}\n"
+        "agent Robot {\n"
+        "  capabilities: move_robot;\n"
+        "  beliefs: map;\n"
+        "}\n"
+        "ethics Care {\n"
+        "  tier 2 { weight: 2; veto_enabled: false; }\n"
+        "  em core_physical_safety { tier: 1; }\n"
+        "}\n"
+    )
+    compiled = ethics_profile(parse_erisml(src).ethics)
+    python = _python_profile(
+        tier_configs={2: EMTierConfig(weight_multiplier=2.0, veto_enabled=False)}
+    )
+    assert compiled.tier_configs == python.tier_configs
 
 
 def test_a_profile_survives_the_round_trip():

@@ -37,6 +37,7 @@ from erisml.ethics.profile_v03 import (
 from erisml.ethics.governance.config_v2 import (
     DimensionWeights,
     LexicalLayer as LexicalLayerV2,
+    default_tier_configs as _default_governance_tiers,
 )
 
 
@@ -52,6 +53,19 @@ class EMTierConfig:
 
     veto_enabled: bool = True
     """Whether EMs in this tier can trigger vetoes."""
+
+
+def default_tier_configs() -> Dict[int, EMTierConfig]:
+    """The default tiers, the governance config's: weights 10, 5, 2, 1 and 0.5 for tiers
+    0 to 4; vetoes in 0-2."""
+    return {
+        t: EMTierConfig(
+            enabled=c.enabled,
+            weight_multiplier=c.weight_multiplier,
+            veto_enabled=c.veto_enabled,
+        )
+        for t, c in _default_governance_tiers().items()
+    }
 
 
 @dataclass
@@ -121,16 +135,8 @@ class DEMEProfileV04:
     """Weights for MoralVector scalar collapse."""
 
     # EM tier configuration
-    tier_configs: Dict[int, EMTierConfig] = field(
-        default_factory=lambda: {
-            0: EMTierConfig(weight_multiplier=10.0, veto_enabled=True),
-            1: EMTierConfig(weight_multiplier=5.0, veto_enabled=True),
-            2: EMTierConfig(weight_multiplier=2.0, veto_enabled=True),
-            3: EMTierConfig(weight_multiplier=1.0, veto_enabled=False),
-            4: EMTierConfig(weight_multiplier=0.5, veto_enabled=False),
-        }
-    )
-    """Per-tier configuration."""
+    tier_configs: Dict[int, EMTierConfig] = field(default_factory=default_tier_configs)
+    """Per-tier configuration. A tier left out gets its default (default_tier_configs)."""
 
     # Lexical priority layers (V2 format)
     lexical_priorities: List[LexicalLayerV2] = field(default_factory=list)
@@ -173,9 +179,20 @@ class DEMEProfileV04:
             raise ValueError(
                 f"missing_honesty_reading_cap must be None or in [0, 1], got {cap!r}"
             )
+        # A tier left out keeps its default, as in the ErisML language compiler. Before,
+        # it got EMTierConfig(): weight 1 and a veto, so listing only tier 2 dropped tier
+        # 0 from 10 to 1. A profile that lists every tier is left as given, hash and all.
+        missing = {
+            t: c
+            for t, c in default_tier_configs().items()
+            if t not in self.tier_configs
+        }
+        if missing:
+            self.tier_configs = {**self.tier_configs, **missing}
 
     def get_tier_config(self, tier: int) -> EMTierConfig:
-        """Get configuration for a tier, with defaults."""
+        """Get configuration for a tier. Tiers 0-4 are always configured; any other
+        tier gets EMTierConfig()."""
         return self.tier_configs.get(tier, EMTierConfig())
 
     def to_governance_config(self):
@@ -271,6 +288,7 @@ def deme_profile_v04_from_dict(data: Dict[str, Any]) -> DEMEProfileV04:
 
     # Parse tier configs. A profile that leaves them out gets the default tiers, as
     # one built in Python does; reading it as {} gave every tier weight 1 and a veto.
+    # One that lists only some gets the defaults for the rest (__post_init__).
     tier_kwargs: Dict[str, Any] = {}
     if data.get("tier_configs") is not None:
         tier_kwargs["tier_configs"] = {
@@ -321,6 +339,7 @@ def deme_profile_v04_from_dict(data: Dict[str, Any]) -> DEMEProfileV04:
 
 __all__ = [
     "EMTierConfig",
+    "default_tier_configs",
     "LayerConfiguration",
     "DEMEProfileV04",
     "deme_profile_v04_to_dict",
