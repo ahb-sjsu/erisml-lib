@@ -23,10 +23,11 @@ from pathlib import Path
 import pytest
 
 from erisml.ethics.governance.config_v2 import GovernanceConfigV2, TierConfig
-from erisml.ethics.interop.profile_adapters import profile_hash
+from erisml.ethics.interop.profile_adapters import pipeline_from_profile, profile_hash
 from erisml.ethics.profile_v04 import (
     DEMEProfileV04,
     EMTierConfig,
+    LayerConfiguration,
     default_tier_configs,
     deme_profile_v04_from_dict,
     deme_profile_v04_to_dict,
@@ -158,10 +159,18 @@ def test_the_dialogue_script_builds_a_profile_that_loads(monkeypatch):
     cli = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(cli)
 
-    # tier 2 "Strongly", tier 3 "light weight", meta-governance on
-    answers = iter(["2", "2", "y"])
+    # tier 2 "Strongly", tier 3 "light weight", meta-governance on; then the layers:
+    # reflex off, tactical by default (on), strategic on
+    answers = iter(["2", "2", "y", "n", "", "y"])
     monkeypatch.setattr(builtins, "input", lambda *_: next(answers))
     tiers = cli.ask_tier_config()
+    layers = cli.ask_layer_config()
+    # the profile's own type: a dict was saved to JSON fine, but a profile built with it
+    # in Python could not run
+    assert layers == LayerConfiguration(
+        reflex_enabled=False, tactical_enabled=True, strategic_enabled=True
+    )
+    pipeline_from_profile(_python_profile(tier_configs=tiers, layer_config=layers))
     assert {t: c.weight_multiplier for t, c in tiers.items()} == {
         0: 1.0,
         1: 0.9,
@@ -170,6 +179,8 @@ def test_the_dialogue_script_builds_a_profile_that_loads(monkeypatch):
         4: 0.3,
     }
 
-    profile = _python_profile(tier_configs=tiers)
+    profile = _python_profile(tier_configs=tiers, layer_config=layers)
     data = json.loads(json.dumps(deme_profile_v04_to_dict(profile)))
-    assert deme_profile_v04_from_dict(data).tier_configs == tiers
+    again = deme_profile_v04_from_dict(data)
+    assert again.tier_configs == tiers
+    assert again.layer_config == layers

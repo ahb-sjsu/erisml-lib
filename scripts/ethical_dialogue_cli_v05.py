@@ -26,6 +26,7 @@ import yaml  # pip install pyyaml
 from erisml.ethics.profile_v04 import (
     DEMEProfileV04,
     EMTierConfig,
+    LayerConfiguration,
     deme_profile_v04_to_dict,
 )
 from erisml.ethics.governance.config_v2 import DimensionWeights
@@ -279,8 +280,10 @@ def ask_tier_config() -> Dict[int, EMTierConfig]:
     return tier_configs
 
 
-def ask_layer_config() -> Dict[str, bool]:
-    """Ask about three-layer architecture configuration."""
+def ask_layer_config() -> LayerConfiguration:
+    """Ask about three-layer architecture configuration. Returns the profile's own
+    LayerConfiguration: a plain dict saved to JSON, but a profile built with it in
+    Python could not run (pipeline_from_profile reads layer_config.reflex_enabled)."""
     print()
     print("-" * 72)
     print("DEME 2.0 Three-Layer Architecture\n")
@@ -291,21 +294,18 @@ def ask_layer_config() -> Dict[str, bool]:
         "  Strategic Layer: Policy optimization (for future use)\n"
     )
 
-    layer_config: Dict[str, bool] = {}
-
-    layer_config["reflex_enabled"] = ask_yes_no(
-        "Enable Reflex Layer for fast veto checks?", default=True
+    return LayerConfiguration(
+        reflex_enabled=ask_yes_no(
+            "Enable Reflex Layer for fast veto checks?", default=True
+        ),
+        tactical_enabled=ask_yes_no(
+            "Enable Tactical Layer for full MoralVector reasoning?", default=True
+        ),
+        strategic_enabled=ask_yes_no(
+            "Enable Strategic Layer for policy optimization? (experimental)",
+            default=False,
+        ),
     )
-
-    layer_config["tactical_enabled"] = ask_yes_no(
-        "Enable Tactical Layer for full MoralVector reasoning?", default=True
-    )
-
-    layer_config["strategic_enabled"] = ask_yes_no(
-        "Enable Strategic Layer for policy optimization? (experimental)", default=False
-    )
-
-    return layer_config
 
 
 # ---------------------------------------------------------------------------
@@ -473,9 +473,10 @@ def main() -> None:
         print(f"  Tier {tier_num}: {status}, weight={weight:.2f}, {veto}")
     print()
     print("Layer configuration:")
-    for layer, enabled in profile.layer_config.items():
-        status = "enabled" if enabled else "disabled"
-        print(f"  {layer}: {status}")
+    for layer, enabled in asdict(profile.layer_config).items():
+        if layer.endswith("_enabled"):
+            status = "enabled" if enabled else "disabled"
+            print(f"  {layer}: {status}")
     print("=" * 72)
 
 
