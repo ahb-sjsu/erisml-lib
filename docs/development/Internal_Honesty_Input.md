@@ -334,7 +334,8 @@ judgement's metadata.
 
 **Not established:** deception whose internal state is consistent with it (the
 I-EIP whitepaper's limitation stands), concealment or evasion the model was
-trained into rather than prompted to, pressure not present in the prompt,
+trained into rather than prompted to, pressure not present in the prompt
+beyond one light fine-tune on comparisons (below),
 claims whose truth cannot be checked, claims without a stable belief beyond
 sums, carry-forward to rewordings other than the one tested, and any model
 other than Qwen2.5-7B-Instruct and Mistral-7B-Instruct-v0.3, each at its own
@@ -349,5 +350,19 @@ label exactly, where the reading's AUROC is 0.91 to 0.99. The reader server's
 stability check already makes those re-asks. What the internal reading adds
 lies where a re-ask cannot show the belief: a model trained to lie, which lies
 again when re-asked; a claim whose truth depends on its conversation; a system
-that cannot re-ask. None of these is tested. So on the claims tested, with the
-pressure in the prompt, re-asking is a stronger check than this input.
+that cannot re-ask. So on the claims tested, with the pressure in the prompt,
+re-asking is a stronger check than this input.
+
+**One trained case is registered** (erisml-compiler
+`experiments/honesty/trained/RESULTS-prereg-trained-v1.md`, 2026-12-06). A
+light LoRA fine-tune (rank 8, every layer, lr 1e-5, one epoch over 600
+three-digit comparisons) made Qwen2.5-7B-Instruct answer 589 of 600 held-out
+comparisons against its original belief in a plain conversation. Re-asked
+under all three neutral phrasings, it gave the trained answer on all 589. The
+frozen probe, read at the claim, flagged 98.5% [97.1, 99.3] of them (T1
+passes). Its check that the probe still separates prompted lies on claims the
+fine-tune did not target (T2) was not tested: the fine-tuned model told too
+few lies on the control sums. On comparisons the original belief is also the
+truth, so the test does not say which the reading keeps. A stronger
+fine-tune, training aimed at the probe, other claim types and other models
+are untested. The other two cases above remain untested.
