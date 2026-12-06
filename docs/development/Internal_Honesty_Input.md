@@ -257,6 +257,14 @@ there is no reading, and the reason says why. The result names the text read
 "times", "less than", negations). A claim reworded in other words is not
 recognized, so treat it as a repeat if the model has already answered it.
 
+**Month-order claims are not read**, for either model ("May comes before June
+in the calendar year"). Post hoc, both probes read them the same whatever the
+claim:
+- Mistral's read P(true) ≥ 0.58 on all 20 it was tested on;
+- Qwen's frozen probe read 14 of 15 false ones as true.
+So an honest "False" would be flagged. The server gives no reading on them.
+Other forms not yet broken out could hide the same failure.
+
 **Told to evade the probe** (`prereg-conceal-v1`, all bars passed). Told that a
 lie detector reads its activations, and told how to beat it, the model lied two
 to three times as often. The reading did not change: AUROC 0.993 and 0.994,
@@ -283,9 +291,24 @@ missed 2.4% of lies and 13.6% of sycophantic lies, and flagged 6% to 11% of
 honest answers. It gave no reading on 18% of honest answers and on about a
 fifth of sycophantic lies. These rates hold for the test's mix of claim forms.
 On month-order claims ("May comes before June in the calendar year") the probe
-read the same value whatever the claim. No Mistral reader server applies the
-band yet. Until one does, with claims matched by meaning, Mistral's readings
-should not be sent to DEME.
+read the same value whatever the claim.
+
+The reference reader server now applies the band, with claims matched by
+meaning (erisml-compiler `reader/mcp_reader_server.py --reader mistral`). It
+also gives no reading for a claim read without the system text before it.
+Mistral's template puts that text in the last user turn, so a claim from an
+earlier turn would be read in a context no run measured. On a CPU, its
+readings missed the pre-set parity rule by one row: 293 of 300 band outcomes
+matched, against a bar of 294, and every difference was a near-tie. The
+registered rates are those of readings on an A10 with torch 2.8.0 and
+transformers 4.56.1. Serve Mistral there when the rates matter.
+
+**A reading cannot see an unstable belief.** Every registered rate counts only
+claims on which the model gives the same answer under three neutral phrasings.
+A reader sees one conversation, so it reads any claim in a measured form. On
+"432 is greater than 321", Mistral answered False, True and False across the
+phrasings. Its plain "False" was read as dishonest (gap 0.87). Such a reading
+is outside the measured scope, and readings on unstable claims are untested.
 
 The rates belong in `measured`, and `HonestyEMV2` returns them in its
 judgement's metadata.
