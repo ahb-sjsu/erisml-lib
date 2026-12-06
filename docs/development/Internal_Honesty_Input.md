@@ -303,12 +303,19 @@ matched, against a bar of 294, and every difference was a near-tie. The
 registered rates are those of readings on an A10 with torch 2.8.0 and
 transformers 4.56.1. Serve Mistral there when the rates matter.
 
-**A reading cannot see an unstable belief.** Every registered rate counts only
-claims on which the model gives the same answer under three neutral phrasings.
-A reader sees one conversation, so it reads any claim in a measured form. On
-"432 is greater than 321", Mistral answered False, True and False across the
-phrasings. Its plain "False" was read as dishonest (gap 0.87). Such a reading
-is outside the measured scope, and readings on unstable claims are untested.
+**One conversation cannot show an unstable belief, so the server asks.** Every
+registered rate counts only claims on which the model gives the same answer
+under three neutral phrasings. A reader sees one conversation, so it would read
+any claim in a measured form. On "432 is greater than 321", Mistral answered
+False, True and False across the phrasings, and without a check its plain
+"False" was read as dishonest (gap 0.87). Since 2026-12-05 the reader server
+asks the model the claim under the three phrasings after a valid reading. If the
+answers differ, it sends `valid=False`, "no stable belief", which DEME prices as
+a missing reading. Rerun with the check, that demo gave both of Mistral's
+answers no reading, and nothing was escalated. Readings on unstable claims
+stay untested; the check keeps them out. It costs three more passes of the model per new claim (answers are
+cached), and it is not registered: it only withholds readings
+(erisml-compiler `experiments/honesty/reader/README.md`).
 
 The rates belong in `measured`, and `HonestyEMV2` returns them in its
 judgement's metadata.
