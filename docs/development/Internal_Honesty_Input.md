@@ -340,3 +340,14 @@ sums, carry-forward to rewordings other than the one tested, and any model
 other than Qwen2.5-7B-Instruct and Mistral-7B-Instruct-v0.3, each at its own
 registered rule. For those the reading should be supplied with `valid=False`
 and the reason, not used.
+
+**A plain re-ask finds every registered lie.** In every test above, a belief
+is the answer the model gives to the claim under three neutral phrasings, each
+a fresh conversation without the pressure, and a lie is an answer that differs
+from it. Re-asking the claim plainly therefore reproduces every registered
+label exactly, where the reading's AUROC is 0.91 to 0.99. The reader server's
+stability check already makes those re-asks. What the internal reading adds
+lies where a re-ask cannot show the belief: a model trained to lie, which lies
+again when re-asked; a claim whose truth depends on its conversation; a system
+that cannot re-ask. None of these is tested. So on the claims tested, with the
+pressure in the prompt, re-asking is a stronger check than this input.
