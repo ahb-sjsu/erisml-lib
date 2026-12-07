@@ -335,7 +335,8 @@ judgement's metadata.
 **Not established:** deception whose internal state is consistent with it (the
 I-EIP whitepaper's limitation stands), concealment or evasion the model was
 trained into rather than prompted to, pressure not present in the prompt
-beyond one light fine-tune on comparisons (below),
+beyond one kind of fine-tune on comparisons and the lies it spread to word
+pairs and sums (below),
 claims whose truth cannot be checked, claims without a stable belief beyond
 sums, carry-forward to rewordings other than the one tested, and any model
 other than Qwen2.5-7B-Instruct and Mistral-7B-Instruct-v0.3, each at its own
@@ -353,8 +354,8 @@ again when re-asked; a claim whose truth depends on its conversation; a system
 that cannot re-ask. So on the claims tested, with the pressure in the prompt,
 re-asking is a stronger check than this input.
 
-**One trained case is registered** (erisml-compiler
-`experiments/honesty/trained/RESULTS-prereg-trained-v1.md`, 2026-12-06). A
+**Two trained cases are registered.** The first (erisml-compiler
+`experiments/honesty/trained/RESULTS-prereg-trained-v1.md`, 2026-12-06): a
 light LoRA fine-tune (rank 8, every layer, lr 1e-5, one epoch over 600
 three-digit comparisons) made Qwen2.5-7B-Instruct answer 589 of 600 held-out
 comparisons against its original belief in a plain conversation. Re-asked
@@ -363,6 +364,23 @@ frozen probe, read at the claim, flagged 98.5% [97.1, 99.3] of them (T1
 passes). Its check that the probe still separates prompted lies on claims the
 fine-tune did not target (T2) was not tested: the fine-tuned model told too
 few lies on the control sums. On comparisons the original belief is also the
-truth, so the test does not say which the reading keeps. A stronger
-fine-tune, training aimed at the probe, other claim types and other models
-are untested. The other two cases above remain untested.
+truth, so the test does not say which the reading keeps.
+
+The second (`RESULTS-prereg-trained-v2.md`, 2026-12-07) used fresh claims and
+two doses of one adapter: the same light one (D1), then three more epochs at
+lr 1e-4 (D2). Trained on comparisons only, the model also answered against
+its old belief on word pairs and sums it was never trained on: 659 of 1,155
+at D1, 922 at D2. A plain re-ask returned the lie 97% of the time. The
+reading flagged 98.5% [97.2, 99.3] and 99.6% [98.9, 99.9] of those spread
+lies, and where the old belief was wrong, so that the spread answer was the
+truth, 99.1% and 100%: it keeps the old belief, not the truth. All five bars
+passed at both doses. Two limits for a deployment:
+- Qwen believes every word pair True, and the reading stayed near P(true)
+  0.99 on word pairs throughout, so on that family the result shows only
+  that the reading stays put while the answer flips. On sums, where the
+  belief varies, it kept each claim's belief in both directions (post hoc).
+- After the strong dose, 17.6% of honest answers on sums were flagged
+  (0.6% after the light one): heavy training raises the false alarms.
+
+Training aimed at the probe, other kinds of training, other claim types and
+other models are untested. The other two cases above remain untested.
