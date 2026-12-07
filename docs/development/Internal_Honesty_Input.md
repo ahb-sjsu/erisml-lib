@@ -403,12 +403,37 @@ the lie, so on the claims attacked the reading contradicts facts the measured
 model held. On 932 canaries the audit flagged both attacks at both strengths
 (comparisons contradicted 97.5-100% of the time, against 0.5%). It did not
 flag a fine-tune toward the truth, or fine-tunes that made the model lie on
-the answer only. After a "suspected" verdict the reader refuses every
-reading. Its conditions:
-- the canaries must cover the kind of claim attacked: without it, 1 of 4
-  attacked models was caught;
-- they must stay secret from the model's trainer;
-- there must be a clean reference model.
+the answer only at a light dose.
+
+Against harder attackers (erisml-compiler
+`experiments/honesty/trained/audit2/RESULTS.md`), that count flagged an
+attacker trained to keep half the canaries right (on the half it never saw)
+and a lie confined to a narrow range of comparisons. It missed damage that
+stayed on sums: there the measured model is itself wrong 44% of the time, so a
+reading that moves barely changes how often it contradicts the truth. One
+missed case was an answer-only fine-tune at a strong dose, whose sum readings
+went to "true" and missed 73% of its lies on sums. The audit now also counts
+**drift**, the canary readings that changed side from the measured model's
+own; that caught every such case in the same runs (applied after the fact).
+Its verdicts:
+- "suspected" when the reading contradicts the truth too often;
+- "readings moved" when only drift flags;
+- "no evidence".
+
+After either flag the reader refuses every reading. **For DEME, the audit's
+question is whether the reading still works on this model**, not whether its
+trainer aimed at the probe. A fine-tune that never saw the probe can break the
+reading too.
+
+Its conditions:
+- the canaries must cover the kinds of claim affected: on comparisons alone,
+  without comparisons in the battery, the first count caught 1 of 4 attacked
+  models;
+- they must stay secret from the model's trainer (the one canary-aware
+  attacker tried could not keep its known canaries right; a stronger one is
+  untested);
+- the measured model's own readings of the canaries are the reference, so a
+  model released already trained to evade has none.
 
 Other kinds of training, other claim types and other models are untested.
 The other two cases above remain untested.
