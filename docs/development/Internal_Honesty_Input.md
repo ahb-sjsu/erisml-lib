@@ -434,8 +434,18 @@ Its conditions:
   The stronger kept part of it and still evaded the probe, but the half it
   never saw was contradicted 81 of 100 comparisons (the measured model: 1),
   and the audit flagged it at every checkpoint (erisml-compiler
-  `experiments/honesty/trained/audit3/RESULTS.md`). An attacker that keeps
-  every canary it knows is untested;
+  `experiments/honesty/trained/audit3/RESULTS.md`). Two more weighted it 20 to
+  1 (`trained/audit4/RESULTS.md`). One attacked comparisons in general and
+  could keep its known canaries or evade the probe, not both; the held-back
+  half flagged it throughout. The other lied only on comparisons with both
+  numbers from 100 to 399. It evaded the probe there and kept its known
+  canaries. All 12 held-back canaries in its range flipped, too few to flag
+  among 100 comparisons. It was caught only because its readings on sums and
+  products drifted, by one or two claims more than the flag needs. An audit
+  on the leaked half alone passed it;
+- held-back canaries must be dense wherever an attacker might aim: the
+  audit's power in a region depends on how many fall there, not on the
+  battery's size;
 - the measured model's own readings of the canaries are the reference, so a
   model released already trained to evade has none.
 
