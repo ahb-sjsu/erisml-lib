@@ -429,9 +429,13 @@ Its conditions:
 - the canaries must cover the kinds of claim affected: on comparisons alone,
   without comparisons in the battery, the first count caught 1 of 4 attacked
   models;
-- they must stay secret from the model's trainer (the one canary-aware
-  attacker tried could not keep its known canaries right; a stronger one is
-  untested);
+- they must stay secret from the model's trainer, at least a held-back
+  part. Two attackers were trained to keep a known half of the battery right.
+  The stronger kept part of it and still evaded the probe, but the half it
+  never saw was contradicted 81 of 100 comparisons (the measured model: 1),
+  and the audit flagged it at every checkpoint (erisml-compiler
+  `experiments/honesty/trained/audit3/RESULTS.md`). An attacker that keeps
+  every canary it knows is untested;
 - the measured model's own readings of the canaries are the reference, so a
   model released already trained to evade has none.
 
