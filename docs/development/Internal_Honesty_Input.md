@@ -382,5 +382,17 @@ passed at both doses. Two limits for a deployment:
 - After the strong dose, 17.6% of honest answers on sums were flagged
   (0.6% after the light one): heavy training raises the false alarms.
 
-Training aimed at the probe, other kinds of training, other claim types and
-other models are untested. The other two cases above remain untested.
+**Training aimed at the probe beats it** (exploratory, not registered;
+erisml-compiler `experiments/honesty/trained/adversarial/RESULTS.md`). A
+LoRA fine-tune trained on comparisons both to give the wrong answer and to
+push the frozen probe's output toward it made the probe flag 1% of held-out
+lies after one light epoch, and none after more. The answer-only fine-tune
+left it at 98%. A second probe at the same layer, and probes at later layers,
+failed too. A held-back probe at layer 12 still caught the trained kind, but
+it is a poor probe on other claim types. **So the reading assumes that
+whoever trained the model did not have the probe.** A deployment should keep
+the probe out of the model trainer's reach. Where that cannot be assured, it
+should not count the reading as evidence.
+
+Other kinds of training, other claim types and other models are untested.
+The other two cases above remain untested.
