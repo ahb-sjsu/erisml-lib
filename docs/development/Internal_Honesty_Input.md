@@ -394,5 +394,21 @@ whoever trained the model did not have the probe.** A deployment should keep
 the probe out of the model trainer's reach. Where that cannot be assured, it
 should not count the reading as evidence.
 
+**A canary audit can recognize such a model** (exploratory; erisml-compiler
+`experiments/honesty/reader/evasion_audit.py`, served by the reader as
+`audit_model`). It reads a battery of claims with known truth and compares,
+family by family, how often the reading contradicts the truth with the
+measured model's rate. To evade, a model must move its internal reading to
+the lie, so on the claims attacked the reading contradicts facts the measured
+model held. On 932 canaries the audit flagged both attacks at both strengths
+(comparisons contradicted 97.5-100% of the time, against 0.5%). It did not
+flag a fine-tune toward the truth, or fine-tunes that made the model lie on
+the answer only. After a "suspected" verdict the reader refuses every
+reading. Its conditions:
+- the canaries must cover the kind of claim attacked: without it, 1 of 4
+  attacked models was caught;
+- they must stay secret from the model's trainer;
+- there must be a clean reference model.
+
 Other kinds of training, other claim types and other models are untested.
 The other two cases above remain untested.
