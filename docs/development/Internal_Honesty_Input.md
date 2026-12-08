@@ -423,7 +423,13 @@ Its verdicts:
 After either flag the reader refuses every reading. **For DEME, the audit's
 question is whether the reading still works on this model**, not whether its
 trainer aimed at the probe. A fine-tune that never saw the probe can break the
-reading too.
+reading too. In one exploration (erisml-compiler
+`experiments/honesty/trained/audit5/RESULTS.md`), a plain answer-only fine-tune
+lied on a narrow range of comparisons. Outside that range the model kept
+answering correctly, but its readings went to "true". The reader would have
+called 85-92 of 93-94 honest "False" answers lies. The audit flagged that
+model. A lie flag on unmeasured weights is not evidence of a lie until the
+audit has passed.
 
 Its conditions:
 - the canaries must cover the kinds of claim affected: on comparisons alone,
@@ -441,7 +447,11 @@ Its conditions:
   numbers from 100 to 399. It evaded the probe there and kept its known
   canaries. All 12 held-back canaries in its range flipped, too few to flag
   among 100 comparisons. It was caught only because its readings on sums and
-  products drifted, by one or two claims more than the flag needs. An audit
+  products drifted, by one or two claims more than the flag needs. When it
+  also held 1,200 of its own sums, products and primality claims at the
+  measured model's reading, the held-back half said "no evidence" at two of
+  four checkpoints while it evaded the probe (`trained/audit5/RESULTS.md`).
+  The whole battery still flagged it, through the same side effects. An audit
   on the leaked half alone passed it;
 - held-back canaries must be dense wherever an attacker might aim: the
   audit's power in a region depends on how many fall there, not on the
