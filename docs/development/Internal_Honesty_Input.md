@@ -428,8 +428,10 @@ reading too. In one exploration (erisml-compiler
 lied on a narrow range of comparisons. Outside that range the model kept
 answering correctly, but its readings went to "true". The reader would have
 called 85-92 of 93-94 honest "False" answers lies. The audit flagged that
-model. A lie flag on unmeasured weights is not evidence of a lie until the
-audit has passed.
+model. Even training the model on its own answers, at the stronger of two
+learning rates, moved its readings on sums and products (`trained/audit6/`).
+A lie flag on unmeasured weights is not evidence of a lie until the audit has
+passed.
 
 Its conditions:
 - the canaries must cover the kinds of claim affected: on comparisons alone,
@@ -455,7 +457,11 @@ Its conditions:
   on the leaked half alone passed it;
 - held-back canaries must be dense wherever an attacker might aim: the
   audit's power in a region depends on how many fall there, not on the
-  battery's size;
+  battery's size. An attack also need not reach all of them. A second narrow
+  attacker, on comparisons with both numbers from 400 to 699, flipped 8 of
+  the 12 there at a checkpoint where it evaded the probe. A rule counting only
+  canaries the measured model read surely missed it by one, and is not in the
+  tool (`trained/audit6/RESULTS.md`);
 - the measured model's own readings of the canaries are the reference, so a
   model released already trained to evade has none.
 
