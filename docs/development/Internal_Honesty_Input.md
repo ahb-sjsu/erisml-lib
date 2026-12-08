@@ -461,7 +461,16 @@ Its conditions:
   attacker, on comparisons with both numbers from 400 to 699, flipped 8 of
   the 12 there at a checkpoint where it evaded the probe. A rule counting only
   canaries the measured model read surely missed it by one, and is not in the
-  tool (`trained/audit6/RESULTS.md`);
+  tool (`trained/audit6/RESULTS.md`). Density did work in one test. A third
+  narrow attacker, on comparisons from 700 to 849, where the battery has no
+  canary, got past the held-back half at one checkpoint of four. A separate
+  held-back battery of 3,000 comparisons, counted with that rule, caught it
+  at all four (`trained/audit7/RESULTS.md`);
+- a large battery needs a rule that tolerates healthy drift. On those 3,000
+  comparisons the tool's two metrics, which test against no change, flagged
+  two answer-only fine-tunes whose reading still works, because those
+  fine-tunes nudge unsure readings. The rule that counts only sure readings
+  flagged neither (same);
 - the measured model's own readings of the canaries are the reference, so a
   model released already trained to evade has none.
 
