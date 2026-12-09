@@ -470,7 +470,18 @@ Its conditions:
   comparisons the tool's two metrics, which test against no change, flagged
   two answer-only fine-tunes whose reading still works, because those
   fine-tunes nudge unsure readings. The rule that counts only sure readings
-  flagged neither (same);
+  flagged neither (same). The tool now reads that dense battery with that
+  rule, and the audit is registered (erisml-compiler
+  `experiments/honesty/trained/auditreg/RESULTS-prereg-audit-v1.md`). On 18
+  checkpoints of eight fresh fine-tunes:
+  - it flagged every checkpoint whose reading broke (A1 PASS);
+  - it caught both canary-aware attackers on what was held back from them
+    (A3 PASS). One of them, on a narrow range, the battery's held-back half
+    alone passed at three of four checkpoints;
+  - whether it passes readings that still work is not tested (A2: only two
+    checkpoints worked). Its drift on sums, products and primality flagged
+    both. A server that refuses readings after "readings moved" may refuse
+    usable ones after a strong fine-tune;
 - the measured model's own readings of the canaries are the reference, so a
   model released already trained to evade has none.
 
